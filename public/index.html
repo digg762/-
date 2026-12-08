@@ -15,6 +15,12 @@
 .secret code{overflow-wrap:anywhere;font-size:14px;flex:1;min-width:0;user-select:all;white-space:pre-wrap}
 .status.wait{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
 .status.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.chat{display:flex;flex-direction:column;gap:8px;height:300px;max-height:45vh;overflow:auto;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px}
+.msg{align-self:flex-start;max-width:85%;background:var(--surface-3);border-radius:12px;padding:7px 11px;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.msg.mine{align-self:flex-end;background:color-mix(in srgb,var(--blue) 24%,var(--surface))}
+.msg small{display:block;color:var(--muted);font-size:11px}
+.stars{color:var(--warn);letter-spacing:1px}
+.rate{background:none;border:0;padding:0;cursor:pointer;color:var(--muted);text-decoration:underline;font-size:13px}
 .ord{padding:12px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .ord:last-child{border-bottom:0}
 .ord .top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
@@ -1063,7 +1069,7 @@ const SYM = { RUB: '₽', USD: '$', EUR: '€', KZT: '₸' };
 
 /* ===== Состояние экрана ===== */
 let ME = null;
-const MY = { wallet: null, buys: [], sales: [], offers: [], loaded: false, loading: false };
+const MY = { wallet: null, buys: [], sales: [], offers: [], disputes: [], loaded: false, loading: false };
 const R = { route: 'market', kind: 'game', gid: null, cat: null, group: 'all', q: '', gq: '', sort: 'pop', fv: {}, maxPrice: '', shown: 12, fopen: false, shopGenre: 'Все', shopPlat: '', shopSale: false, shopMax: '', shopSort: 'pop', shopQ: '', ptab: 'buys' };
 const view = () => $('#view');
 
@@ -1283,15 +1289,15 @@ function renderOffers() {
       <div style="min-width:0"><h3>${esc(o.title)}</h3>
         <div class="tags">${tags}<span class="tag ${o.delivery === 'Автовыдача' ? 'good' : ''}">${esc(o.delivery)}</span><span class="tag">В наличии: ${o.stock}</span></div>
         ${o.desc ? `<p class="odesc">${esc(o.desc)}</p>` : ''}
-        <div class="seller">${avatar(o.seller, 'xs')}<b style="color:var(--fg)">${esc(o.seller.name)}</b>${o.seller.owner ? '<span class="tag good">Площадка</span>' : ''}<span class="num">${o.seller.deals.toLocaleString('ru-RU')} ${o.seller.deals % 10 === 1 && o.seller.deals % 100 !== 11 ? 'сделка' : 'сделок'}</span></div></div>
+        <div class="seller">${avatar(o.seller, 'xs')}<b style="color:var(--fg)">${esc(o.seller.name)}</b>${o.seller.owner ? '<span class="tag good">Площадка</span>' : ''}<span class="num">${o.seller.deals.toLocaleString('ru-RU')} ${o.seller.deals % 10 === 1 && o.seller.deals % 100 !== 11 ? 'сделка' : 'сделок'}</span>${o.seller.reviews ? `<button class="rate" data-reviews="${esc(o.seller.id)}"><span class="stars">★</span> ${String(o.seller.rating).replace('.', ',')} · отзывы: ${o.seller.reviews}</button>` : '<span>нет отзывов</span>'}</div></div>
       <div class="price-col"><div class="price">${money(o.price)}</div>${mine ? '<button class="btn sm" disabled>Ваше объявление</button>' : `<button class="btn primary sm" data-buy="${esc(o.id)}">Купить</button>`}</div>
     </article>`;
   }).join('') + (l.length > R.shown ? `<button class="btn" data-act="more" style="align-self:center">Показать ещё</button>` : '');
 }
 
 /* ===== Окна ===== */
-function openLayer(html, cls) { $('#layer').innerHTML = html; document.body.style.overflow = 'hidden'; }
-function closeLayer() { $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
+function openLayer(html, cls) { stopChat(); $('#layer').innerHTML = html; document.body.style.overflow = 'hidden'; }
+function closeLayer() { stopChat(); $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
 let toastT;
 function toast(msg) { const r = $('#toast-root'); r.innerHTML = `<div class="toast">${esc(msg)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => { r.innerHTML = ''; }, 2600); }
 function buyModal(id) {
@@ -1324,7 +1330,7 @@ function orderDoneModal(ord) {
     <div style="overflow-wrap:anywhere;font-weight:600">${esc(ord.title)}</div>
     ${auto ? `<div class="secret"><code id="sec-text">${esc(ord.secret || '')}</code><button class="btn sm" data-copy="${esc(ord.secret || '')}">Копировать</button></div>
       <p class="muted" style="margin:0;font-size:13px">Данные сохранены в профиле, в разделе «Покупки». Проверьте их и подтвердите получение, тогда деньги уйдут продавцу.</p>`
-      : `<p class="muted" style="margin:0">Продавец <b style="color:var(--fg)">${esc(ord.seller.name)}</b> получил уведомление в разделе «Продажи». Когда он выдаст товар, сообщение появится в профиле, в разделе «Покупки».</p>`}
+      : `<p class="muted" style="margin:0">Продавец <b style="color:var(--fg)">${esc(ord.seller.name)}</b> увидит заказ в разделе «Продажи», мы также отправляем ему письмо. Когда он выдаст товар, сообщение появится в профиле, в разделе «Покупки».</p>`}
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-go-profile="buys">К моим покупкам</button><button class="btn" data-close-btn>Закрыть</button></div>
   </div></div>`);
 }
@@ -1394,7 +1400,7 @@ function cartDrawer() {
 const COUNTRIES = ['Россия', 'Беларусь', 'Казахстан', 'Украина', 'Армения', 'Грузия', 'Другая'];
 const fdate = t => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const moneyK = k => money(k / 100);
-const ST = { paid: ['Ждёт выдачи', 'wait'], delivered: ['Выдан', 'wait'], completed: ['Завершён', ''], canceled: ['Отменён', 'bad'] };
+const ST = { paid: ['Ждёт выдачи', 'wait'], delivered: ['Выдан', 'wait'], completed: ['Завершён', ''], canceled: ['Отменён', 'bad'], dispute: ['Спор', 'bad'] };
 const LEDGER = { topup: 'Пополнение', fee: 'Комиссия', buy: 'Покупка', sale: 'Продажа', refund: 'Возврат', shop: 'Магазин игр' };
 function viewProfile() {
   if (!ME) {
@@ -1408,12 +1414,15 @@ function viewProfile() {
   const p = S.profile, favs = S.favs.map(i => GAMES[i]).filter(Boolean);
   const todo = MY.sales.filter(o => o.status === 'paid').length;
   const tabs = [['buys', 'Покупки'], ['sales', 'Продажи' + (todo ? ' · ' + todo : '')], ['offers', 'Мои объявления'], ['wallet', 'Баланс'], ['favs', 'Избранное']];
+  const open = MY.disputes.filter(o => o.status === 'dispute').length;
+  if (ME.owner) tabs.splice(2, 0, ['disputes', 'Споры' + (open ? ' · ' + open : '')]);
   if (!tabs.some(t => t[0] === R.ptab)) R.ptab = 'buys';
   let body;
   if (!MY.loaded) body = `<div class="empty">Загружаем…</div>`;
   else if (R.ptab === 'buys') body = MY.buys.length ? MY.buys.map(buyRow).join('') : `<div class="empty">Покупок пока нет. Откройте игру или приложение и нажмите «Купить».</div>`;
   else if (R.ptab === 'sales') body = MY.sales.length ? MY.sales.map(saleRow).join('') : `<div class="empty">Продаж пока нет. Когда кто-то купит ваше объявление, заказ появится здесь.</div>`;
   else if (R.ptab === 'offers') body = `<div style="margin-bottom:10px"><button class="btn primary sm" data-sell="">+ Создать объявление</button></div>` + (MY.offers.length ? MY.offers.map(offerRow).join('') : `<div class="empty">У вас пока нет объявлений.</div>`);
+  else if (R.ptab === 'disputes') body = MY.disputes.length ? MY.disputes.map(disputeRow).join('') : `<div class="empty">Споров нет.</div>`;
   else if (R.ptab === 'wallet') body = walletBody();
   else body = favs.length ? `<div class="game-grid">${favs.map(gameBtn).join('')}</div>` : `<div class="empty">Избранных игр нет. Откройте игру и нажмите «В избранное».</div>`;
   view().innerHTML = `
@@ -1441,7 +1450,8 @@ function buyRow(o) {
     ${o.secret ? secretBox(o.secret) : ''}${o.msg ? secretBox(o.msg) : ''}${o.note ? `<div class="muted" style="font-size:13px">${esc(o.note)}</div>` : ''}
     ${o.status === 'paid' ? `<div class="muted" style="font-size:13px">Продавец ещё не выдал товар. Если он молчит, можно отменить заказ и вернуть деньги.</div>` : ''}
     ${o.status === 'delivered' ? `<div class="muted" style="font-size:13px">Проверьте данные и подтвердите получение. Если не подтвердить, деньги уйдут продавцу сами через 72 часа после выдачи.</div>` : ''}
-    <div class="btns">${o.status === 'delivered' ? `<button class="btn primary sm" data-oconfirm="${esc(o.id)}">Подтвердить получение</button>` : ''}${o.status === 'paid' ? `<button class="btn sm danger" data-ocancel="${esc(o.id)}">Отменить заказ</button>` : ''}</div></div>`;
+    ${disputeNote(o)}${o.status === 'dispute' ? `<div class="muted" style="font-size:13px">Деньги заморожены, пока владелец площадки не решит спор. Если проблема решилась, подтвердите получение.</div>` : ''}${reviewNote(o)}
+    <div class="btns">${o.status === 'delivered' || o.status === 'dispute' ? `<button class="btn primary sm" data-oconfirm="${esc(o.id)}">Подтвердить получение</button>` : ''}${o.status === 'delivered' ? `<button class="btn sm danger" data-odispute="${esc(o.id)}">Открыть спор</button>` : ''}${o.status === 'paid' ? `<button class="btn sm danger" data-ocancel="${esc(o.id)}">Отменить заказ</button>` : ''}${o.status === 'completed' && o.kind === 'market' && !o.review ? `<button class="btn sm" data-oreview="${esc(o.id)}">Оставить отзыв</button>` : ''}${o.kind === 'market' ? chatBtn(o) : ''}</div></div>`;
 }
 function saleRow(o) {
   return `<div class="ord">${orderHead(o, 'Покупатель ' + esc(o.buyer.name))}
@@ -1449,7 +1459,95 @@ function saleRow(o) {
       <div class="btns"><button class="btn primary sm" data-odeliver="${esc(o.id)}">Выдать товар</button><button class="btn sm danger" data-ocancel="${esc(o.id)}">Отменить и вернуть деньги</button></div>` : ''}
     ${o.msg ? secretBox(o.msg) : ''}
     ${o.status === 'delivered' ? `<div class="muted" style="font-size:13px">Выдано. Деньги придут, когда покупатель подтвердит получение (или автоматически через 72 часа).</div>` : ''}
-    ${o.status === 'completed' ? `<div class="muted" style="font-size:13px">Деньги зачислены на ваш баланс.</div>` : ''}</div>`;
+    ${o.status === 'completed' ? `<div class="muted" style="font-size:13px">Деньги зачислены на ваш баланс.</div>` : ''}
+    ${disputeNote(o)}${reviewNote(o)}
+    <div class="btns">${o.status === 'dispute' ? `<button class="btn sm danger" data-ocancel="${esc(o.id)}">Отменить и вернуть деньги</button>` : ''}${chatBtn(o)}</div></div>`;
+}
+function chatBtn(o) { return `<button class="btn sm" data-ochat="${esc(o.id)}">Чат${o.msgs ? ' · ' + o.msgs : ''}</button>`; }
+function disputeNote(o) {
+  const d = o.dispute; if (!d) return '';
+  const res = d.result === 'buyer' ? ' Итог: деньги вернулись покупателю.' : d.result === 'seller' ? ' Итог: деньги ушли продавцу.' : '';
+  return `<div style="font-size:13px;overflow-wrap:anywhere;white-space:pre-line"><b>Спор:</b> ${esc(d.reason)}<span class="muted">${res}</span></div>`;
+}
+const starStr = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+function reviewNote(o) {
+  const r = o.review; return r ? `<div style="font-size:13px;overflow-wrap:anywhere"><span class="stars">${starStr(r.rating)}</span> ${esc(r.text)}</div>` : '';
+}
+function disputeRow(o) {
+  return `<div class="ord">${orderHead(o, 'Покупатель ' + esc(o.buyer.name) + ' · продавец ' + esc(o.seller.name))}
+    ${disputeNote(o)}
+    ${o.secret || o.msg ? `<div class="muted" style="font-size:13px">Что выдал продавец:</div>${secretBox(o.secret || o.msg)}` : ''}
+    <div class="btns">${o.status === 'dispute' ? `<button class="btn sm" data-oresolve="${esc(o.id)}:buyer">Вернуть деньги покупателю</button><button class="btn sm" data-oresolve="${esc(o.id)}:seller">Отдать деньги продавцу</button>` : ''}${chatBtn(o)}</div></div>`;
+}
+
+/* ===== Спор, отзывы, чат ===== */
+function modalShell(title, body) {
+  openLayer(`<div class="modal-bg" data-close><div class="modal wide" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2>${esc(title)}</h2><button class="icon-btn" data-close-btn aria-label="Закрыть">${ICON.close}</button></div>${body}</div></div>`);
+}
+function disputeModal(id) {
+  modalShell('Открыть спор', `<form class="form" id="disputeform" data-id="${esc(id)}" novalidate>
+    <label>Что не так?<textarea id="ds-text" maxlength="1000" placeholder="Например: код уже активирован, пароль не подходит"></textarea></label>
+    <div class="hint">Деньги заморозятся, пока владелец площадки не примет решение.</div>
+    <div class="auth-err" id="ds-err" hidden></div>
+    <button class="btn danger" type="submit">Открыть спор</button></form>`);
+}
+function reviewModal(id) {
+  modalShell('Отзыв о продавце', `<form class="form" id="reviewform" data-id="${esc(id)}" novalidate>
+    <label>Оценка<select id="rv-rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}">${starStr(n)} (${n})</option>`).join('')}</select></label>
+    <label>Комментарий (по желанию)<textarea id="rv-text" maxlength="500"></textarea></label>
+    <div class="auth-err" id="rv-err" hidden></div>
+    <button class="btn primary" type="submit">Отправить</button></form>`);
+}
+async function submitOrderForm(path, body, errId, okMsg) {
+  const show = m => { const e = $(errId); if (e) { e.textContent = m; e.hidden = false; } };
+  try {
+    const r = await call(path, body);
+    if (!r.ok) { show(r.data.message || 'Не получилось. Попробуйте ещё раз.'); return; }
+    closeLayer(); toast(okMsg); OFF.clear();
+    await loadMy(); if (R.route === 'profile') viewProfile();
+  } catch (e) { show('Нет связи с сервером.'); }
+}
+async function reviewsModal(sellerId) {
+  try {
+    const r = await apiAuth('/api/market/reviews?seller=' + encodeURIComponent(sellerId));
+    if (!r.ok) { toast('Не удалось загрузить отзывы'); return; }
+    const s = r.data.seller;
+    modalShell('Отзывы: ' + s.name, `<div class="muted">Средняя оценка ${String(s.rating).replace('.', ',')} из 5, всего ${s.reviews}</div>` +
+      r.data.reviews.map(v => `<div class="ord"><div><span class="stars">${starStr(v.rating)}</span> <b>${esc(v.buyer)}</b></div>${v.text ? `<div style="overflow-wrap:anywhere;white-space:pre-line">${esc(v.text)}</div>` : ''}<div class="muted" style="font-size:12px">${fdate(v.at)} · ${esc(v.title)}</div></div>`).join(''));
+  } catch (e) { toast('Нет связи с сервером.'); }
+}
+let chatTimer = null, chatId = '';
+function stopChat() { if (chatTimer) clearInterval(chatTimer); chatTimer = null; chatId = ''; }
+function paintChat(list) {
+  const box = $('#chat-box'); if (!box) return;
+  const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40, key = String(list.length);
+  if (box.dataset.n === key) return;
+  box.dataset.n = key;
+  box.innerHTML = list.length ? list.map(m => `<div class="msg ${m.mine ? 'mine' : ''}"><small>${esc(m.name)} · ${m.role} · ${fdate(m.at)}</small>${esc(m.text)}</div>`).join('') : '<div class="muted">Сообщений пока нет.</div>';
+  if (bottom) box.scrollTop = box.scrollHeight;
+}
+async function loadChat() {
+  const id = chatId; if (!id || document.hidden) return;
+  try { const r = await call('/api/orders/chat?id=' + encodeURIComponent(id)); if (r.ok && id === chatId) paintChat(r.data.messages); } catch (e) {}
+}
+function chatModal(id) {
+  modalShell('Чат по заказу', `<div class="chat" id="chat-box"><div class="muted">Загружаем…</div></div>
+    <form class="form" id="chatform" novalidate><textarea id="ch-text" maxlength="1000" placeholder="Сообщение" style="min-height:60px"></textarea>
+    <div class="auth-err" id="ch-err" hidden></div><button class="btn primary" type="submit">Отправить</button></form>`);
+  chatId = id; loadChat(); chatTimer = setInterval(loadChat, 4000);
+}
+let chatBusy = false;
+async function sendChat() {
+  const ta = $('#ch-text'), err = $('#ch-err'), id = chatId, text = ta.value.trim();
+  if (!text || chatBusy) return;
+  chatBusy = true; err.hidden = true;
+  try {
+    const r = await call('/api/orders/message', { id, text });
+    if (r.ok) { ta.value = ''; paintChat(r.data.messages); const box = $('#chat-box'); if (box) box.scrollTop = box.scrollHeight; MY.loaded = false; }
+    else { err.textContent = r.data.message || 'Не отправилось.'; err.hidden = false; }
+  } catch (e) { err.textContent = 'Нет связи с сервером.'; err.hidden = false; }
+  chatBusy = false;
 }
 function offerRow(o) {
   const g = GAMES[o.gid], st = o.status === 'active' ? (o.stock > 0 ? ['В продаже', ''] : ['Нет в наличии', 'wait']) : ['Скрыто', 'wait'];
@@ -1476,6 +1574,8 @@ async function loadMy() {
     if (w.ok) MY.wallet = w.data;
     if (o.ok) MY.offers = o.data.offers;
     if (od.ok) { MY.buys = od.data.buys; MY.sales = od.data.sales; }
+    MY.disputes = [];
+    if (ME && ME.owner) { const d = await call('/api/me/disputes'); if (d.ok) MY.disputes = d.data.disputes; }
   } catch (e) {}
 }
 async function refreshMe() {
@@ -1919,6 +2019,15 @@ document.addEventListener('click', e => {
     if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Точно отменить?'; return; }
     orderAction('/api/orders/cancel', { id: el.dataset.ocancel }, 'Заказ отменён, деньги вернулись покупателю'); return;
   }
+  if ((el = q('[data-odispute]'))) { disputeModal(el.dataset.odispute); return; }
+  if ((el = q('[data-oreview]'))) { reviewModal(el.dataset.oreview); return; }
+  if ((el = q('[data-ochat]'))) { chatModal(el.dataset.ochat); return; }
+  if ((el = q('[data-reviews]'))) { reviewsModal(el.dataset.reviews); return; }
+  if ((el = q('[data-oresolve]'))) {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Точно?'; return; }
+    const [id, winner] = el.dataset.oresolve.split(':');
+    orderAction('/api/orders/resolve', { id, winner }, 'Спор решён'); return;
+  }
   if ((el = q('[data-odeliver]'))) {
     const id = el.dataset.odeliver, ta = document.getElementById('dl-' + id), msg = ta ? ta.value.trim() : '';
     if (!msg) { toast('Напишите покупателю данные или инструкцию'); return; }
@@ -1956,7 +2065,11 @@ document.addEventListener('click', e => {
   if ((el = q('[data-tg]'))) {
     const path = el.dataset.tg.split('.'); let o = S; while (path.length > 1) o = o[path.shift()]; o[path[0]] = !o[path[0]]; save(); viewSettings(); toast('Сохранено'); return;
   }
-  if ((el = q('[data-ptab]'))) { readProfileForm(); R.ptab = el.dataset.ptab; viewProfile(); return; }
+  if ((el = q('[data-ptab]'))) {
+    readProfileForm(); R.ptab = el.dataset.ptab; viewProfile();
+    if (['buys', 'sales', 'disputes'].includes(R.ptab)) loadMy().then(() => { if (R.route === 'profile') viewProfile(); });
+    return;
+  }
   if ((el = q('[data-sw]'))) { readProfileForm(); S.profile.color = +el.dataset.sw; save(); render(); return; }
   if (q('[data-saveprof]')) { readProfileForm(); save(); render(); toast('Профиль сохранён'); return; }
   if ((el = q('[data-reset]'))) {
@@ -1995,6 +2108,9 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'topupform') { e.preventDefault(); submitTopup(); }
   else if (e.target.id === 'editform') { e.preventDefault(); submitEdit(); }
   else if (e.target.id === 'promoform') { e.preventDefault(); applyPromo(); }
+  else if (e.target.id === 'chatform') { e.preventDefault(); sendChat(); }
+  else if (e.target.id === 'disputeform') { e.preventDefault(); submitOrderForm('/api/orders/dispute', { id: e.target.dataset.id, reason: $('#ds-text').value }, '#ds-err', 'Спор открыт'); }
+  else if (e.target.id === 'reviewform') { e.preventDefault(); submitOrderForm('/api/orders/review', { id: e.target.dataset.id, rating: +$('#rv-rating').value, text: $('#rv-text').value }, '#rv-err', 'Спасибо за отзыв'); }
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeLayer(); const p = $('#spop'); if (p) p.hidden = true; } });
 window.addEventListener('popstate', () => apply(location.hash));
