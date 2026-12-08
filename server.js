@@ -94,7 +94,7 @@ function parseCookies(req) {
   if (!raw) return out;
   for (const part of raw.split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) { try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* битая кука */ } }
   }
   return out;
 }
@@ -260,9 +260,9 @@ const server = http.createServer(async (req, res) => {
     try { body = await readBody(req); } catch { res.writeHead(400, JSONH).end('{"error":"bad request"}'); return; }
     let password = '';
     try { password = String(JSON.parse(body).password || ''); } catch { password = ''; }
-    const okPass = password.length > 0 && SITE_PASSWORD.length > 0 &&
-      password.length === SITE_PASSWORD.length &&
-      crypto.timingSafeEqual(Buffer.from(password), Buffer.from(SITE_PASSWORD));
+    // сравниваем хэши: длина в байтах всегда одинаковая (русские буквы раньше роняли сервер)
+    const sha = v => crypto.createHash('sha256').update(v).digest();
+    const okPass = SITE_PASSWORD.length > 0 && crypto.timingSafeEqual(sha(password), sha(SITE_PASSWORD));
     if (!okPass) {
       bump('gate:' + ip, 10 * MIN); bump('gate:*', 10 * MIN);
       res.writeHead(401, JSONH).end('{"error":"wrong password"}'); return;

@@ -17,6 +17,7 @@ const CATS = ['cur', 'acc', 'item', 'key', 'boost', 'sub', 'dlc', 'prop'];
 const AUTO_CONFIRM = 72 * HOUR;
 const MAX_ACTIVE_OFFERS = 60;
 const MAX_AVATAR_BYTES = 60 * 1024;
+const MAX_CHAT = 200;
 
 /* ===== общие помощники ===== */
 const rid = () => crypto.randomBytes(6).toString('hex');
@@ -88,7 +89,7 @@ const liveOffer = o => o.status === 'active' && o.stock > 0;
 function sellerView(uid) {
   if (!uid) return { id: '', name: 'Lutrix Game', av: 0, deals: 0, owner: true };
   const s = mem.users[uid];
-  return s ? { id: s.id, name: s.name, av: s.avv || 0, deals: s.sales || 0, owner: !!s.owner } : { id: uid, name: 'Удалён', av: 0, deals: 0 };
+  return s ? { id: s.id, name: s.name, av: s.avv || 0, deals: s.sales || 0, owner: !!s.owner, reviews: s.rcount || 0, rating: s.rcount ? Math.round(s.rsum / s.rcount * 10) / 10 : 0 } : { id: uid, name: 'Удалён', av: 0, deals: 0 };
 }
 function offerPublic(o) {
   return { id: o.id, gid: o.gid, cat: o.cat, title: o.title, desc: o.desc, price: o.price, attrs: o.attrs, delivery: o.delivery, stock: o.stock, sold: o.sold, createdAt: o.createdAt, seller: sellerView(o.uid) };
@@ -127,11 +128,15 @@ function orderBuyerView(o) {
   if (o.secret) v.secret = o.secret;
   if (o.msg) v.msg = o.msg;
   if (o.note) v.note = o.note;
-  return v;
+  return Object.assign(v, orderExtra(o));
+}
+// спор, отзыв и число сообщений в чате
+function orderExtra(o) {
+  return { dispute: o.dispute || null, review: o.review || null, msgs: (o.chat || []).length };
 }
 function orderSellerView(o) {
   const b = mem.users[o.buyer];
-  return { id: o.id, kind: o.kind, title: o.title, gid: o.gid, cat: o.cat, price: o.price, status: o.status, delivery: o.delivery, createdAt: o.createdAt, deliveredAt: o.deliveredAt || 0, completedAt: o.completedAt || 0, buyer: b ? { id: b.id, name: b.name, av: b.avv || 0 } : { id: o.buyer, name: 'Удалён', av: 0 }, msg: o.msg || '' };
+  return Object.assign({ id: o.id, kind: o.kind, title: o.title, gid: o.gid, cat: o.cat, price: o.price, status: o.status, delivery: o.delivery, createdAt: o.createdAt, deliveredAt: o.deliveredAt || 0, completedAt: o.completedAt || 0, buyer: b ? { id: b.id, name: b.name, av: b.avv || 0 } : { id: o.buyer, name: 'Удалён', av: 0 }, msg: o.msg || '' }, orderExtra(o));
 }
 function completeOrder(o, why) {
   const seller = mem.users[o.seller];
@@ -140,6 +145,39 @@ function completeOrder(o, why) {
   else platformIncome(o.price, 'shop', 'Продавец удалён: ' + o.title.slice(0, 60), o.id);
   store.mark.doc('orders', o.id);
 }
+function refundOrder(o) {
+  const buyer = mem.users[o.buyer];
+  o.status = 'canceled'; o.completedAt = Date.now();
+  if (buyer) move(buyer, o.price, 'refund', 'Возврат: ' + o.title.slice(0, 60), o.id);
+  const off = mem.offers.get(o.offerId);
+  if (off) {
+    off.sold = Math.max(0, off.sold - 1);
+    if (off.delivery !== 'Автовыдача') off.stock += 1; // выданные автоматически данные обратно не кладём
+    store.mark.doc('offers', off.id); touchOffers();
+  }
+  store.mark.doc('orders', o.id);
+}
+// кто участвует в заказе: покупатель, продавец или владелец (владелец только там, где был спор)
+function orderRole(o, u) {
+  if (!o || o.kind !== 'market') return '';
+  if (o.buyer === u.id) return 'buyer';
+  if (o.seller === u.id) return 'seller';
+  return u.owner && o.dispute ? 'owner' : '';
+}
+function chatView(o, u) {
+  return (o.chat || []).map(m => {
+    const a = mem.users[m.from];
+    return { mine: m.from === u.id, name: a ? a.name : 'Удалён', role: m.from === o.buyer ? 'покупатель' : m.from === o.seller ? 'продавец' : 'владелец', text: m.text, at: m.at };
+  });
+}
+// письмо участнику; не больше 20 в час на человека, чтобы не съесть дневной лимит писем
+function mailUser(ctx, uid, subject, lines) {
+  const to = mem.users[uid];
+  if (!to || ctx.blocked('ntf:' + uid, 20, HOUR)) return;
+  ctx.bump('ntf:' + uid, HOUR);
+  A.notify(to.email, subject, lines);
+}
+
 // 72 часа тишины после выдачи: деньги уходят продавцу
 setInterval(() => {
   if (!A.isReady() || !store.healthy()) return;
@@ -191,6 +229,13 @@ async function route(req, res, url, ctx) {
     return send(res, 200, { offers: list });
   }
 
+  if (p === '/api/market/reviews' && get) {
+    const sid = String(url.searchParams.get('seller') || '');
+    const list = [...mem.orders.values()].filter(o => sid && o.seller === sid && o.review).sort((a, b) => b.review.at - a.review.at).slice(0, 50)
+      .map(o => ({ rating: o.review.rating, text: o.review.text, at: o.review.at, title: o.title, buyer: (mem.users[o.buyer] || {}).name || 'Удалён' }));
+    return send(res, 200, { seller: sellerView(sid || 'none'), reviews: list });
+  }
+
   /* --- дальше только для вошедших в аккаунт --- */
   const u = A.userFromReq(req);
   if (!u) return fail(res, 401, 'login_required', 'Войдите в аккаунт.');
@@ -214,6 +259,18 @@ async function route(req, res, url, ctx) {
       buys: all.filter(o => o.buyer === u.id).slice(0, 100).map(orderBuyerView),
       sales: all.filter(o => o.seller === u.id && o.kind === 'market').slice(0, 100).map(orderSellerView)
     });
+  }
+
+  if (p === '/api/me/disputes' && get) {
+    if (!u.owner) return fail(res, 403, 'forbidden', 'Только для владельца.');
+    const list = [...mem.orders.values()].filter(o => o.dispute).sort((a, b) => (a.status === 'dispute' ? 0 : 1) - (b.status === 'dispute' ? 0 : 1) || b.dispute.at - a.dispute.at).slice(0, 100)
+      .map(o => Object.assign(orderSellerView(o), { seller: sellerView(o.seller), secret: o.secret || '' }));
+    return send(res, 200, { disputes: list });
+  }
+  if (p === '/api/orders/chat' && get) {
+    const o = mem.orders.get(String(url.searchParams.get('id') || ''));
+    if (!orderRole(o, u)) return fail(res, 404, 'not_found', 'Заказ не найден.');
+    return send(res, 200, { title: o.title, messages: chatView(o, u) });
   }
 
   if (!post) return fail(res, 404, 'not_found', 'Не найдено');
@@ -344,6 +401,10 @@ async function route(req, res, url, ctx) {
     mem.orders.set(ord.id, ord);
     store.mark.doc('orders', ord.id); store.mark.doc('offers', o.id); touchOffers();
     await commit();
+    mailUser(ctx, ord.seller, 'У вас купили товар на Lutrix Game', [
+      'Покупка: ' + ord.title, 'Цена: ' + rub(ord.price), 'Покупатель: ' + u.name,
+      ord.status === 'delivered' ? 'Товар выдан автоматически, делать ничего не нужно.' : 'Выдайте товар в профиле, в разделе «Продажи».'
+    ]);
     return send(res, 200, { ok: true, order: orderBuyerView(ord), balance: u.bal });
   }
   if (p === '/api/orders/deliver') {
@@ -361,7 +422,8 @@ async function route(req, res, url, ctx) {
     if (!store.healthy()) return dbDown(res);
     const o = mem.orders.get(String(b.id || ''));
     if (!o || o.buyer !== u.id || o.kind !== 'market') return fail(res, 404, 'not_found', 'Заказ не найден.');
-    if (o.status !== 'delivered') return fail(res, 400, 'state', 'Подтвердить можно после выдачи.');
+    if (o.status !== 'delivered' && o.status !== 'dispute') return fail(res, 400, 'state', 'Подтвердить можно после выдачи.');
+    if (o.status === 'dispute') o.dispute.result = 'seller';
     completeOrder(o); await commit();
     return send(res, 200, { ok: true });
   }
@@ -369,12 +431,71 @@ async function route(req, res, url, ctx) {
     if (!store.healthy()) return dbDown(res);
     const o = mem.orders.get(String(b.id || ''));
     if (!o || o.kind !== 'market' || (o.seller !== u.id && o.buyer !== u.id)) return fail(res, 404, 'not_found', 'Заказ не найден.');
-    if (o.status !== 'paid') return fail(res, 400, 'state', 'Отменить можно только заказ, который ещё не выдан.');
-    const buyer = mem.users[o.buyer];
-    o.status = 'canceled'; o.completedAt = Date.now();
-    if (buyer) move(buyer, o.price, 'refund', 'Возврат: ' + o.title.slice(0, 60), o.id);
-    const off = mem.offers.get(o.offerId);
-    if (off && off.delivery !== 'Автовыдача') { off.stock += 1; off.sold = Math.max(0, off.sold - 1); store.mark.doc('offers', off.id); touchOffers(); }
+    // в споре продавец может сам вернуть деньги
+    const sellerRefund = o.status === 'dispute' && o.seller === u.id;
+    if (o.status !== 'paid' && !sellerRefund) return fail(res, 400, 'state', 'Отменить можно только заказ, который ещё не выдан.');
+    if (sellerRefund) o.dispute.result = 'buyer';
+    refundOrder(o); await commit();
+    return send(res, 200, { ok: true });
+  }
+
+  /* --- споры: пока спор открыт, деньги не уходят и таймер 72 часов не работает --- */
+  if (p === '/api/orders/dispute') {
+    if (!store.healthy()) return dbDown(res);
+    const o = mem.orders.get(String(b.id || ''));
+    if (!o || o.buyer !== u.id || o.kind !== 'market') return fail(res, 404, 'not_found', 'Заказ не найден.');
+    if (o.status !== 'delivered') return fail(res, 400, 'state', 'Спор можно открыть после выдачи и до подтверждения.');
+    const reason = clean(b.reason, 1000, true);
+    if (reason.length < 10) return fail(res, 400, 'bad_reason', 'Опишите проблему: хотя бы 10 символов.');
+    o.status = 'dispute'; o.dispute = { reason, at: Date.now(), result: '' };
+    store.mark.doc('orders', o.id); await commit();
+    mailUser(ctx, o.seller, 'Открыт спор по заказу на Lutrix Game', ['Заказ: ' + o.title, 'Причина: ' + reason, 'Ответьте покупателю в чате заказа.']);
+    const t = treasury();
+    if (t) mailUser(ctx, t.id, 'Новый спор на Lutrix Game', ['Заказ: ' + o.title, 'Сумма: ' + rub(o.price), 'Причина: ' + reason, 'Решить спор: профиль, раздел «Споры».']);
+    return send(res, 200, { ok: true });
+  }
+  if (p === '/api/orders/resolve') {
+    if (!u.owner) return fail(res, 403, 'forbidden', 'Только для владельца.');
+    if (!store.healthy()) return dbDown(res);
+    const o = mem.orders.get(String(b.id || ''));
+    if (!o || o.status !== 'dispute') return fail(res, 404, 'not_found', 'Открытый спор не найден.');
+    if (b.winner !== 'buyer' && b.winner !== 'seller') return fail(res, 400, 'bad_request', 'Некорректный запрос');
+    o.dispute.result = b.winner; o.dispute.resolvedAt = Date.now();
+    if (b.winner === 'buyer') refundOrder(o); else completeOrder(o, 'решение по спору');
+    await commit();
+    const verdict = b.winner === 'buyer' ? 'деньги возвращены покупателю' : 'деньги переведены продавцу';
+    for (const id of [o.buyer, o.seller]) mailUser(ctx, id, 'Спор на Lutrix Game решён', ['Заказ: ' + o.title, 'Решение: ' + verdict + '.']);
+    return send(res, 200, { ok: true });
+  }
+
+  /* --- чат заказа --- */
+  if (p === '/api/orders/message') {
+    if (!store.healthy()) return dbDown(res);
+    const o = mem.orders.get(String(b.id || ''));
+    if (!orderRole(o, u)) return fail(res, 404, 'not_found', 'Заказ не найден.');
+    if (ctx.blocked('msg:' + u.id, 40, 5 * MIN)) return fail(res, 429, 'too_many', 'Слишком много сообщений. Подождите немного.');
+    const text = clean(b.text, 1000, true);
+    if (!text) return fail(res, 400, 'empty', 'Напишите сообщение.');
+    o.chat = o.chat || [];
+    if (o.chat.length >= MAX_CHAT) return fail(res, 400, 'chat_full', 'В чате заказа не больше ' + MAX_CHAT + ' сообщений.');
+    ctx.bump('msg:' + u.id, 5 * MIN);
+    o.chat.push({ from: u.id, text, at: Date.now() });
+    store.mark.doc('orders', o.id); await commit();
+    return send(res, 200, { ok: true, messages: chatView(o, u) });
+  }
+
+  /* --- отзыв: один на заказ, только после завершения --- */
+  if (p === '/api/orders/review') {
+    if (!store.healthy()) return dbDown(res);
+    const o = mem.orders.get(String(b.id || ''));
+    if (!o || o.buyer !== u.id || o.kind !== 'market') return fail(res, 404, 'not_found', 'Заказ не найден.');
+    if (o.status !== 'completed') return fail(res, 400, 'state', 'Отзыв можно оставить после завершения заказа.');
+    if (o.review) return fail(res, 400, 'exists', 'Отзыв уже оставлен.');
+    const rating = Number(b.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(res, 400, 'bad_rating', 'Поставьте оценку от 1 до 5.');
+    o.review = { rating, text: clean(b.text, 500, true), at: Date.now() };
+    const seller = mem.users[o.seller];
+    if (seller) { seller.rsum = (seller.rsum || 0) + rating; seller.rcount = (seller.rcount || 0) + 1; store.mark.user(seller.id); }
     store.mark.doc('orders', o.id); await commit();
     return send(res, 200, { ok: true });
   }

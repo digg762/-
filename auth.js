@@ -152,6 +152,9 @@ async function sendMail(kind, email, code) {
   }
   const text = `${m.title} ${code}\nОн действует 10 минут. ${m.tail}`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px"><h2 style="margin:0 0 12px">Lutrix Game</h2><p>${m.title}</p><p style="font-size:32px;letter-spacing:8px;font-weight:700;margin:12px 0">${code}</p><p style="color:#666;font-size:14px">Код действует 10 минут. ${m.tail}</p></div>`;
+  return deliver(email, m.subject, html, text);
+}
+async function deliver(email, subject, html, text) {
   let r, name;
   if (MAIL_PROVIDER === 'brevo') {
     name = 'Brevo';
@@ -161,7 +164,7 @@ async function sendMail(kind, email, code) {
       body: JSON.stringify({
         sender: { name: MAIL_FROM_NAME, email: MAIL_FROM_EMAIL },
         to: [{ email }],
-        subject: m.subject, htmlContent: html, textContent: text
+        subject, htmlContent: html, textContent: text
       }),
       signal: AbortSignal.timeout(15000)
     });
@@ -170,7 +173,7 @@ async function sendMail(kind, email, code) {
     r = await fetch(RESEND_BASE + '/emails', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + RESEND_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: MAIL_FROM, to: [email], subject: m.subject, html, text }),
+      body: JSON.stringify({ from: MAIL_FROM, to: [email], subject, html, text }),
       signal: AbortSignal.timeout(15000)
     });
   }
@@ -179,6 +182,16 @@ async function sendMail(kind, email, code) {
     throw new Error(name + ' ответил ' + r.status + ' ' + t);
   }
   return 'sent';
+}
+
+// письмо-уведомление (покупка, спор). Ошибка отправки не мешает самой операции.
+const SITE_URL = (process.env.SITE_URL || process.env.RENDER_EXTERNAL_URL || '').trim();
+const escHtml = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function notify(email, subject, lines) {
+  if (!MAIL_LIVE) { console.log(`[ПОЧТА НЕ ПОДКЛЮЧЕНА] ${subject} -> ${email}`); return; }
+  const all = SITE_URL ? [...lines, 'Открыть сайт: ' + SITE_URL] : lines;
+  const html = `<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px"><h2 style="margin:0 0 12px">Lutrix Game</h2>${all.map(l => `<p>${escHtml(l)}</p>`).join('')}</div>`;
+  deliver(email, subject, html, all.join('\n')).catch(e => console.error('Уведомление не ушло:', e.message));
 }
 
 function canSend(u, kind) {
@@ -359,5 +372,5 @@ async function route(req, res, url, ctx) {
 module.exports = {
   handle, mode: MAIL_LIVE ? 'live' : 'dev', provider: MAIL_PROVIDER, storeNote,
   // внутренности для market.js
-  core: { mem, store, byEmail, userFromReq, pub, isReady: () => ready, parseCookies }
+  core: { mem, store, byEmail, userFromReq, pub, isReady: () => ready, parseCookies, notify }
 };
