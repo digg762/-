@@ -2,8 +2,9 @@
 // Lutrix Game: кошелёк, объявления, заказы, аватары, магазин игр.
 // Все суммы на сервере хранятся в копейках (целые числа), чтобы не копились ошибки округления.
 //
-// Деньги за заказ маркетплейса удерживаются на платформе и уходят продавцу, когда
-// покупатель подтверждает получение (или через 72 часа после выдачи, если он молчит).
+// Временно: сделки маркетплейса без удержания денег на площадке.
+// Покупатель и продавец подтверждают передачу товара/оплату вне сайта.
+// Пополнение баланса и магазин игр площадки временно отключены.
 const crypto = require('crypto');
 const auth = require('./auth');
 const A = auth.core;
@@ -141,14 +142,13 @@ function orderSellerView(o) {
 function completeOrder(o, why) {
   const seller = mem.users[o.seller];
   o.status = 'completed'; o.completedAt = Date.now();
-  if (seller) { move(seller, o.price, 'sale', 'Продажа: ' + o.title.slice(0, 60) + (why ? ' (' + why + ')' : ''), o.id); seller.sales = (seller.sales || 0) + 1; }
-  else platformIncome(o.price, 'shop', 'Продавец удалён: ' + o.title.slice(0, 60), o.id);
+  // Временно без движения денег на площадке — только статус и счётчик продаж
+  if (seller) { seller.sales = (seller.sales || 0) + 1; store.mark.user(seller.id); }
   store.mark.doc('orders', o.id);
 }
 function refundOrder(o) {
-  const buyer = mem.users[o.buyer];
   o.status = 'canceled'; o.completedAt = Date.now();
-  if (buyer) move(buyer, o.price, 'refund', 'Возврат: ' + o.title.slice(0, 60), o.id);
+  // Временно без возврата на баланс — только отмена и возврат остатка в объявление
   const off = mem.offers.get(o.offerId);
   if (off) {
     off.sold = Math.max(0, off.sold - 1);
@@ -291,19 +291,9 @@ async function route(req, res, url, ctx) {
     return send(res, 200, { ok: true, user: A.pub(u) });
   }
 
-  /* --- пополнение баланса (демо: настоящих денег нет) --- */
+  /* --- пополнение баланса временно отключено --- */
   if (p === '/api/wallet/topup') {
-    if (!store.healthy()) return dbDown(res);
-    if (ctx.blocked('tu:' + u.id, 30, HOUR)) return fail(res, 429, 'too_many', 'Слишком много пополнений за час. Попробуйте позже.');
-    const kop = parsePrice(b.amount);
-    if (!Number.isFinite(kop) || kop < TOPUP_MIN) return fail(res, 400, 'bad_amount', 'Минимальная сумма пополнения: 10 ₽.');
-    if (kop > TOPUP_MAX) return fail(res, 400, 'bad_amount', 'Максимальная сумма за раз: 100 000 ₽.');
-    ctx.bump('tu:' + u.id, HOUR);
-    const fee = Math.min(FEE, kop - 1);
-    move(u, kop - fee, 'topup', `Пополнение ${rub(kop)}` + (fee ? `, комиссия ${rub(fee)}` : '') + ' (демо)');
-    if (fee) platformIncome(fee, 'fee', `Комиссия с пополнения ${rub(kop)}, ${u.name}`, u.id);
-    await commit();
-    return send(res, 200, { ok: true, balance: u.bal, credited: kop - fee, fee, user: A.pub(u) });
+    return fail(res, 503, 'topup_disabled', 'Пополнение баланса временно недоступно.');
   }
 
   /* --- промокод (код владельца задаётся переменной OWNER_CODE) --- */
@@ -383,18 +373,15 @@ async function route(req, res, url, ctx) {
     return send(res, 200, { ok: true });
   }
 
-  /* --- покупка и заказы --- */
+  /* --- покупка и заказы (временно без списания с баланса) --- */
   if (p === '/api/orders/buy') {
     if (!store.healthy()) return dbDown(res);
     if (ctx.blocked('buy:' + u.id, 40, HOUR)) return fail(res, 429, 'too_many', 'Слишком много покупок за час.');
     const o = mem.offers.get(String(b.offerId || ''));
     if (!o || !liveOffer(o)) return fail(res, 404, 'gone', 'Это предложение уже недоступно.');
     if (o.uid === u.id) return fail(res, 400, 'own', 'Нельзя купить своё объявление.');
-    if ((u.bal || 0) < o.price) return fail(res, 402, 'no_funds', 'Не хватает денег на балансе.', { need: o.price - (u.bal || 0) });
     ctx.bump('buy:' + u.id, HOUR);
-    // дальше всё без пауз: проверка и списание в одном шаге
     const ord = { id: rid(), kind: 'market', buyer: u.id, seller: o.uid, offerId: o.id, gid: o.gid, cat: o.cat, title: o.title, price: o.price, delivery: o.delivery, status: 'paid', createdAt: Date.now() };
-    move(u, -o.price, 'buy', 'Покупка: ' + o.title.slice(0, 60), ord.id);
     o.sold += 1;
     if (o.delivery === 'Автовыдача') { ord.secret = o.items.shift(); o.stock = o.items.length; ord.status = 'delivered'; ord.deliveredAt = Date.now(); }
     else o.stock -= 1;
@@ -405,7 +392,7 @@ async function route(req, res, url, ctx) {
       'Покупка: ' + ord.title, 'Цена: ' + rub(ord.price), 'Покупатель: ' + u.name,
       ord.status === 'delivered' ? 'Товар выдан автоматически, делать ничего не нужно.' : 'Выдайте товар в профиле, в разделе «Продажи».'
     ]);
-    return send(res, 200, { ok: true, order: orderBuyerView(ord), balance: u.bal });
+    return send(res, 200, { ok: true, order: orderBuyerView(ord), balance: u.bal || 0 });
   }
   if (p === '/api/orders/deliver') {
     if (!store.healthy()) return dbDown(res);
@@ -500,23 +487,9 @@ async function route(req, res, url, ctx) {
     return send(res, 200, { ok: true });
   }
 
-  /* --- магазин игр (продаёт сама площадка, деньги идут владельцу) --- */
+  /* --- магазин игр временно отключён --- */
   if (p === '/api/shop/checkout') {
-    if (!store.healthy()) return dbDown(res);
-    const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(Number))].filter(i => Number.isInteger(i) && ctx.shop[i]).slice(0, 30) : [];
-    if (!ids.length) return fail(res, 400, 'empty', 'Корзина пуста.');
-    const total = ids.reduce((s, i) => s + ctx.shop[i].price, 0);
-    if ((u.bal || 0) < total) return fail(res, 402, 'no_funds', 'Не хватает денег на балансе.', { need: total - (u.bal || 0) });
-    const made = [];
-    for (const i of ids) {
-      const it = ctx.shop[i];
-      const ord = { id: rid(), kind: 'shop', buyer: u.id, seller: '', gid: -1, cat: 'key', title: it.name, price: it.price, delivery: 'Ключ', status: 'completed', createdAt: Date.now(), completedAt: Date.now(), note: 'Демо: ключ не выдаётся, настоящих игр нет.' };
-      move(u, -it.price, 'shop', 'Магазин игр: ' + it.name, ord.id);
-      platformIncome(it.price, 'shop', 'Продажа в магазине игр: ' + it.name, ord.id);
-      mem.orders.set(ord.id, ord); store.mark.doc('orders', ord.id); made.push(orderBuyerView(ord));
-    }
-    await commit();
-    return send(res, 200, { ok: true, orders: made, balance: u.bal });
+    return fail(res, 503, 'shop_disabled', 'Магазин игр временно недоступен.');
   }
 
   return fail(res, 404, 'not_found', 'Не найдено');
