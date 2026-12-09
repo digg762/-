@@ -2,9 +2,8 @@
 // Lutrix Game: кошелёк, объявления, заказы, аватары, магазин игр.
 // Все суммы на сервере хранятся в копейках (целые числа), чтобы не копились ошибки округления.
 //
-// Временно: сделки маркетплейса без удержания денег на площадке.
-// Покупатель и продавец подтверждают передачу товара/оплату вне сайта.
-// Пополнение баланса и магазин игр площадки временно отключены.
+// Временно: сделки без удержания денег на площадке.
+// Баланс пользователей скрыт (кроме владельца). Пополнение и магазин игр отключены.
 const crypto = require('crypto');
 const auth = require('./auth');
 const A = auth.core;
@@ -142,17 +141,17 @@ function orderSellerView(o) {
 function completeOrder(o, why) {
   const seller = mem.users[o.seller];
   o.status = 'completed'; o.completedAt = Date.now();
-  // Временно без движения денег на площадке — только статус и счётчик продаж
+  // Временно без движения денег — только статус и счётчик продаж
   if (seller) { seller.sales = (seller.sales || 0) + 1; store.mark.user(seller.id); }
   store.mark.doc('orders', o.id);
 }
 function refundOrder(o) {
   o.status = 'canceled'; o.completedAt = Date.now();
-  // Временно без возврата на баланс — только отмена и возврат остатка в объявление
+  // Временно без возврата на баланс
   const off = mem.offers.get(o.offerId);
   if (off) {
     off.sold = Math.max(0, off.sold - 1);
-    if (off.delivery !== 'Автовыдача') off.stock += 1; // выданные автоматически данные обратно не кладём
+    if (off.delivery !== 'Автовыдача') off.stock += 1;
     store.mark.doc('offers', off.id); touchOffers();
   }
   store.mark.doc('orders', o.id);
@@ -241,12 +240,14 @@ async function route(req, res, url, ctx) {
   if (!u) return fail(res, 401, 'login_required', 'Войдите в аккаунт.');
 
   if (p === '/api/me/wallet' && get) {
-    indexLedger();
-    const out = { balance: u.bal || 0, owner: !!u.owner, fee: FEE, ledger: (byUserLedger.get(u.id) || []).slice(-60).reverse().map(e => ({ id: e.id, type: e.type, amt: e.amt, bal: e.bal, note: e.note, at: e.at })) };
-    if (u.owner) {
-      const pl = platform();
-      out.stats = { users: Object.keys(mem.users).length, offers: mem.offers.size, orders: mem.orders.size, feesTotal: pl.feesTotal, shopTotal: pl.shopTotal, pending: pl.pending, isTreasury: (treasury() || {}).id === u.id };
+    // Баланс доступен только владельцу; остальным — заглушка
+    if (!u.owner) {
+      return send(res, 200, { balance: 0, owner: false, fee: FEE, ledger: [], disabled: true });
     }
+    indexLedger();
+    const out = { balance: u.bal || 0, owner: true, fee: FEE, ledger: (byUserLedger.get(u.id) || []).slice(-60).reverse().map(e => ({ id: e.id, type: e.type, amt: e.amt, bal: e.bal, note: e.note, at: e.at })) };
+    const pl = platform();
+    out.stats = { users: Object.keys(mem.users).length, offers: mem.offers.size, orders: mem.orders.size, feesTotal: pl.feesTotal, shopTotal: pl.shopTotal, pending: pl.pending, isTreasury: (treasury() || {}).id === u.id };
     return send(res, 200, out);
   }
   if (p === '/api/me/offers' && get) {
@@ -373,7 +374,7 @@ async function route(req, res, url, ctx) {
     return send(res, 200, { ok: true });
   }
 
-  /* --- покупка и заказы (временно без списания с баланса) --- */
+  /* --- покупка и заказы (без списания с баланса) --- */
   if (p === '/api/orders/buy') {
     if (!store.healthy()) return dbDown(res);
     if (ctx.blocked('buy:' + u.id, 40, HOUR)) return fail(res, 429, 'too_many', 'Слишком много покупок за час.');
