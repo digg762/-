@@ -1111,7 +1111,7 @@ function renderHeader() {
     </div>
     <div class="hdr-actions">
       <button class="btn primary sm" data-sell="" title="Создать объявление">+ <span class="hide-m">Продать</span></button>
-      ${ME ? `<button class="pill num" data-topup title="Баланс">${moneyK(balK())}</button>` : ''}
+      ${ME && ME.owner ? `<button class="pill num" data-topup title="Баланс владельца">${moneyK(balK())}</button>` : ''}
       <button class="icon-btn" data-act="cart" aria-label="Корзина">${ICON.cart}${cartN ? `<span class="badge">${cartN}</span>` : ''}</button>
       <button class="icon-btn hide-m" data-go="settings" aria-label="Настройки">${ICON.gear}</button>
       ${ME ? `<button class="avbtn" data-go="profile" aria-label="Профиль">${avatar(ME, '', S.profile.color)}</button>` : `<button class="btn sm" data-act="auth">Войти</button>`}
@@ -1351,25 +1351,22 @@ function posterBtn(x) {
 function viewShop() {
   const feat = ['Clair Obscur: Expedition 33', 'Elden Ring: Nightreign', 'Hollow Knight: Silksong'].map(n => SHOP.find(x => x.name === n));
   view().innerHTML = `
-    <div style="position:relative">
-    <div style="filter:saturate(.7) brightness(.72);pointer-events:none;user-select:none">
-    <div class="hero-line"><div><h1>Магазин игр</h1><p class="muted" style="margin:6px 0 0;max-width:56ch">Игры и ключи от самой площадки Lutrix Game. Этот раздел отделён от маркетплейса продавцов.</p></div></div>
-    <div class="shop-hero" style="margin-top:20px">${feat.map(x => `<button class="feat" data-shop="${x.id}" style="background:${coverByName(x.name) ? `url(\'${esc(coverByName(x.name))}\') center/cover, ` : ''}${artBg(x.name)}"><span class="mono">${esc(mono(x.name))}</span><span class="pill num">${x.disc ? '−' + x.disc + '% · ' : ''}${money(shopPrice(x))}</span><h3>${esc(x.name)}</h3><span style="opacity:.85;font-size:14px">${x.genre} · ${x.year}</span></button>`).join('')}</div>
-    <div class="sec-head"><h2>Каталог <span class="muted num" id="shop-count" style="font-size:14px;font-family:var(--f-body)"></span></h2></div>
-    <div class="shop-layout"><aside class="fpanel" id="fpanel" data-open="${R.fopen}"></aside>
-    <section style="min-width:0"><div class="toolbar"><button class="btn f-toggle" data-act="ftoggle">${ICON.filter.replace('<svg', '<svg width="17" height="17"')} Фильтры</button>
-      <select id="ssort" aria-label="Сортировка" style="width:auto;margin-left:auto"><option value="pop">Популярные</option><option value="sale">Самые большие скидки</option><option value="new">Сначала новые</option><option value="asc">Сначала дешёвые</option><option value="desc">Сначала дорогие</option></select></div>
-      <div class="poster-grid" id="shop-grid"></div></section></div>
-    </div>
-    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;z-index:5;background:rgba(8,8,16,.55);backdrop-filter:blur(2px);border-radius:16px">
-      <div style="background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;max-width:420px;text-align:center;box-shadow:var(--shadow)">
-        <div style="font-family:var(--f-display);font-size:22px;font-weight:700;margin-bottom:10px">Пока не работает</div>
-        <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Раздел официальных продаж временно отключён. Загляните позже — или покупайте у продавцов в маркетплейсе.</p>
-        <button class="btn primary" data-go="market" style="margin-top:18px">К маркетплейсу</button>
+    <div style="position:relative;overflow:hidden;min-height:70vh">
+      <div style="position:absolute;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px 40px;background:rgba(8,8,16,.72);backdrop-filter:blur(4px)">
+        <div style="background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;max-width:440px;width:100%;text-align:center;box-shadow:var(--shadow);margin-top:12px">
+          <div style="font-family:var(--f-display);font-size:22px;font-weight:700;margin-bottom:10px">Пока не работает</div>
+          <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Раздел официальных продаж временно отключён. Загляните позже — или покупайте у продавцов в маркетплейсе.</p>
+          <button class="btn primary" data-go="market" style="margin-top:18px">К маркетплейсу</button>
+        </div>
       </div>
-    </div>
+      <div style="filter:saturate(.55) brightness(.55);pointer-events:none;user-select:none;max-height:70vh;overflow:hidden" aria-hidden="true">
+        <div class="hero-line"><div><h1>Магазин игр</h1><p class="muted" style="margin:6px 0 0;max-width:56ch">Игры и ключи от самой площадки Lutrix Game.</p></div></div>
+        <div class="shop-hero" style="margin-top:20px">${feat.map(x => `<button class="feat" style="background:${coverByName(x.name) ? `url(\'${esc(coverByName(x.name))}\') center/cover, ` : ''}${artBg(x.name)}"><span class="mono">${esc(mono(x.name))}</span><span class="pill num">${x.disc ? '−' + x.disc + '% · ' : ''}${money(shopPrice(x))}</span><h3>${esc(x.name)}</h3></button>`).join('')}</div>
+        <div class="sec-head"><h2>Каталог</h2></div>
+        <div class="poster-grid" id="shop-grid"></div>
+      </div>
     </div>`;
-  $('#ssort').value = R.shopSort; renderShopFilters(); renderShopGrid();
+  renderShopGrid();
 }
 function renderShopFilters() {
   $('#fpanel').innerHTML = `<h3>Фильтры</h3>
@@ -1381,8 +1378,8 @@ function renderShopFilters() {
 }
 function renderShopGrid() {
   const l = shopFiltered(), g = $('#shop-grid'); if (!g) return;
-  $('#shop-count').textContent = l.length;
-  g.innerHTML = l.length ? l.map(posterBtn).join('') : `<div class="empty" style="grid-column:1/-1">Игры не найдены. Измените фильтры или поисковый запрос.</div>`;
+  const cnt = $('#shop-count'); if (cnt) cnt.textContent = l.length;
+  g.innerHTML = l.length ? l.map(posterBtn).join('') : `<div class="empty" style="grid-column:1/-1">Игры не найдены.</div>`;
 }
 function shopModal(id) {
   const x = SHOP[id];
@@ -1390,14 +1387,14 @@ function shopModal(id) {
     <div style="display:flex;gap:14px;align-items:center">${tile(x)}<div style="min-width:0"><h2>${esc(x.name)}</h2><div class="muted" style="font-size:14px">${x.genre} · ${x.year}</div></div></div>
     <div class="chips">${x.plats.map(k => `<span class="tag">${PLAT[k]}</span>`).join('')}</div>
     <div class="price num" style="font-size:24px">${priceHtml(x)}${x.disc ? ` <span class="tag good" style="vertical-align:middle">−${x.disc}%</span>` : ''}</div>
-    <div class="auth-note" style="margin-top:8px">Магазин игр временно недоступен. Покупки в этом разделе пока отключены.</div>
+    <div class="auth-note" style="margin-top:8px">Магазин игр временно недоступен.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-close-btn>Закрыть</button></div>
   </div></div>`);
 }
 function cartDrawer() {
   openLayer(`<div class="drawer-bg" data-close><div class="drawer" role="dialog" aria-modal="true" aria-label="Корзина">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-family:var(--f-display);font-size:18px">Корзина</h2><button class="icon-btn" data-close-btn aria-label="Закрыть">${ICON.close}</button></div>
-    <div class="empty"><div style="font-weight:700;color:var(--fg);font-size:17px;margin-bottom:6px">Магазин временно недоступен</div><p style="margin:0">Официальные продажи игр пока отключены. Товары у продавцов — в разделе «Маркет».</p></div>
+    <div class="empty"><div style="font-weight:700;color:var(--fg);font-size:17px;margin-bottom:6px">Магазин временно недоступен</div><p style="margin:0">Официальные продажи игр пока отключены.</p></div>
     <button class="btn primary" data-go="market" data-close-btn style="margin-top:8px">К маркетплейсу</button>
   </div></div>`);
 }
@@ -1419,9 +1416,12 @@ function viewProfile() {
   }
   const p = S.profile, favs = S.favs.map(i => GAMES[i]).filter(Boolean);
   const todo = MY.sales.filter(o => o.status === 'paid').length;
-  const tabs = [['buys', 'Покупки'], ['sales', 'Продажи' + (todo ? ' · ' + todo : '')], ['offers', 'Мои объявления'], ['wallet', 'Баланс'], ['favs', 'Избранное']];
+  const tabs = [['buys', 'Покупки'], ['sales', 'Продажи' + (todo ? ' · ' + todo : '')], ['offers', 'Мои объявления'], ['favs', 'Избранное']];
   const open = MY.disputes.filter(o => o.status === 'dispute').length;
-  if (ME.owner) tabs.splice(2, 0, ['disputes', 'Споры' + (open ? ' · ' + open : '')]);
+  if (ME.owner) {
+    tabs.splice(2, 0, ['disputes', 'Споры' + (open ? ' · ' + open : '')]);
+    tabs.splice(tabs.length - 1, 0, ['wallet', 'Баланс']);
+  }
   if (!tabs.some(t => t[0] === R.ptab)) R.ptab = 'buys';
   let body;
   if (!MY.loaded) body = `<div class="empty">Загружаем…</div>`;
@@ -1435,7 +1435,7 @@ function viewProfile() {
     <div class="card profile-top">${avatar(ME, 'lg', p.color)}
       <div style="flex:1 1 220px;min-width:0"><h1>${esc(ME.name)}</h1><div class="muted" style="font-size:14px;overflow-wrap:anywhere">${esc(ME.email)}${ME.owner ? ' · <b style="color:var(--good)">Владелец</b>' : ''}</div>${p.bio ? `<p style="margin:8px 0 0;overflow-wrap:anywhere">${esc(p.bio)}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn sm" style="cursor:pointer">Загрузить фото<input id="av-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>${ME.av ? '<button class="btn sm" data-avdel>Убрать фото</button>' : ''}</div></div>
-      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><div class="muted" style="font-size:13px">Баланс</div><div class="price num">${moneyK(balK())}</div><button class="btn sm" data-topup>Пополнить (скоро)</button></div></div>
+      ${ME.owner ? `<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><div class="muted" style="font-size:13px">Баланс владельца</div><div class="price num">${moneyK(balK())}</div></div>` : ''}</div>
     <div class="two"><div class="card" style="min-width:0"><div class="sub-tabs">${tabs.map(([k, l]) => `<button class="chip" data-ptab="${k}" aria-pressed="${R.ptab === k}">${l}</button>`).join('')}</div>${body}</div>
       <div class="card form" style="align-self:start"><h2 style="font-family:var(--f-display);font-size:17px;font-weight:700">Данные профиля</h2>
         <label>Никнейм<input id="pf-name" maxlength="24" value="${esc(ME.name)}" disabled></label>
@@ -1640,14 +1640,13 @@ async function checkout() {
   } catch (e) { toast('Нет связи с сервером.'); }
 }
 
-/* ===== Пополнение баланса (временно отключено) ===== */
+/* ===== Пополнение баланса (отключено) ===== */
 const TU = { amount: '', fee: 100 };
 function parseRub(v) { const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; }
 async function topupModal(needK) {
-  if (!ME) { openAuth('login', 'Войдите или зарегистрируйтесь.'); return; }
   openLayer(`<div class="modal-bg" data-close><div class="modal" role="dialog" aria-modal="true" aria-label="Пополнение баланса">
     <h2>Пополнение баланса</h2>
-    <div class="auth-note">Пополнение баланса временно недоступно. Сделки на маркетплейсе идут без удержания денег на площадке.</div>
+    <div class="auth-note">Пополнение баланса временно недоступно.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-close-btn>Закрыть</button></div>
   </div></div>`);
 }
