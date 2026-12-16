@@ -37,26 +37,6 @@
 .stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .hint{font-size:12px;color:var(--muted);font-weight:400}
-
-/* ---------- pre-release: grey preview + countdown + snow ---------- */
-body.prerelease > :not(#release-gate):not(#snow-canvas){filter:grayscale(.92) brightness(.78) contrast(.95);pointer-events:none;user-select:none}
-body.prerelease #layer,body.prerelease #toast-root{display:none!important}
-#snow-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
-#release-gate{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px 0;pointer-events:none;text-align:center}
-#release-gate .rg-card{pointer-events:auto;background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid color-mix(in srgb,var(--line) 80%,#fff 12%);border-radius:24px;padding:28px 28px 22px;box-shadow:var(--shadow);max-width:min(440px,100%);display:flex;flex-direction:column;gap:10px;align-items:center}
-#release-gate .rg-logo{font-family:var(--f-display);font-weight:700;font-size:clamp(28px,6vw,40px);letter-spacing:-.03em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 0 transparent;filter:drop-shadow(0 1px 0 rgba(255,255,255,.35)) drop-shadow(0 -1px 0 rgba(255,255,255,.15))}
-#release-gate .rg-title{font-family:var(--f-display);font-weight:500;font-size:18px;margin:0}
-#release-gate .rg-sub{color:var(--muted);font-size:14px;margin:0 0 4px;max-width:34ch}
-#release-gate .rg-timer{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;margin-top:6px}
-#release-gate .rg-unit{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:10px 6px 8px}
-#release-gate .rg-unit b{display:block;font-variant-numeric:tabular-nums;font-size:clamp(22px,5vw,28px);font-weight:700;line-height:1.1}
-#release-gate .rg-unit span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
-#release-gate .rg-date{font-size:13px;color:var(--muted);margin-top:4px}
-#release-gate .rg-snowman{margin-top:auto;padding-top:18px;pointer-events:none;line-height:0}
-#release-gate .rg-snowman svg{width:min(220px,70vw);height:auto;filter:drop-shadow(0 8px 16px rgba(0,0,0,.35))}
-body.prerelease .hdr .logo,body.prerelease .gh-title,body.prerelease .sec-head h2,body.prerelease .hero-line h1{
-  text-shadow:0 -1px 0 rgba(255,255,255,.55),0 -2px 0 rgba(255,255,255,.25),1px -1px 0 rgba(255,255,255,.35),-1px -1px 0 rgba(255,255,255,.35);
-}
 </style>
 <title>Lutrix Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -329,51 +309,7 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .pw button{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px}
 </style>
 </head>
-<body class="prerelease">
-
-<canvas id="snow-canvas" aria-hidden="true"></canvas>
-<div id="release-gate" aria-live="polite">
-  <div class="rg-card">
-    <div class="rg-logo">Lutrix Game</div>
-    <p class="rg-title">Скоро открытие</p>
-    <p class="rg-sub">Магазин уже почти готов. Можно смотреть витрину — покупки и аккаунты заработают после релиза.</p>
-    <div class="rg-timer" id="rg-timer">
-      <div class="rg-unit"><b id="rg-d">—</b><span>дней</span></div>
-      <div class="rg-unit"><b id="rg-h">—</b><span>часов</span></div>
-      <div class="rg-unit"><b id="rg-m">—</b><span>мин</span></div>
-      <div class="rg-unit"><b id="rg-s">—</b><span>сек</span></div>
-    </div>
-    <p class="rg-date">Релиз: 31 декабря 2026 · 23:59</p>
-  </div>
-  <div class="rg-snowman" aria-hidden="true">
-    <svg viewBox="0 0 220 200" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="110" cy="188" rx="90" ry="10" fill="rgba(255,255,255,.18)"/>
-      <circle cx="110" cy="148" r="42" fill="#f4f7ff"/>
-      <circle cx="110" cy="92" r="32" fill="#f7f9ff"/>
-      <circle cx="110" cy="48" r="24" fill="#fafbff"/>
-      <circle cx="101" cy="44" r="3.2" fill="#1a1a2a"/>
-      <circle cx="119" cy="44" r="3.2" fill="#1a1a2a"/>
-      <path d="M101 54 Q110 60 119 54" stroke="#ff7a45" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-      <path d="M110 48 L138 52 L110 56 Z" fill="#ff8a3d"/>
-      <circle cx="110" cy="88" r="3.5" fill="#2a2a40"/>
-      <circle cx="110" cy="102" r="3.5" fill="#2a2a40"/>
-      <circle cx="110" cy="140" r="4" fill="#2a2a40"/>
-      <circle cx="110" cy="156" r="4" fill="#2a2a40"/>
-      <path d="M78 92 Q55 78 42 95" stroke="#8b5a2b" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <path d="M142 92 Q165 78 178 95" stroke="#8b5a2b" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <circle cx="42" cy="95" r="5" fill="#f4f7ff"/>
-      <circle cx="178" cy="95" r="5" fill="#f4f7ff"/>
-      <path d="M86 28 Q110 8 134 28 L130 34 Q110 18 90 34 Z" fill="#1a1a2a"/>
-      <rect x="78" y="30" width="64" height="10" rx="3" fill="#2a2a40"/>
-      <rect x="98" y="12" width="24" height="22" rx="3" fill="#2a2a40"/>
-      <circle cx="110" cy="12" r="5" fill="#ff5d73"/>
-      <path d="M70 118 Q110 128 150 118" stroke="#4da3ff" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <path d="M74 124 Q110 134 146 124" stroke="#9a5cff" stroke-width="4" fill="none" stroke-linecap="round"/>
-      <circle cx="70" cy="118" r="5" fill="#4da3ff"/>
-      <circle cx="150" cy="118" r="5" fill="#9a5cff"/>
-    </svg>
-  </div>
-</div>
+<body>
 
 <header class="hdr"><div class="wrap hdr-in" id="hdr"></div></header>
 <main class="wrap page" id="view"></main>
@@ -1175,7 +1111,7 @@ function renderHeader() {
     </div>
     <div class="hdr-actions">
       <button class="btn primary sm" data-sell="" title="Создать объявление">+ <span class="hide-m">Продать</span></button>
-      ${ME && ME.owner ? `<button class="pill num" data-topup title="Баланс владельца">${moneyK(balK())}</button>` : ''}
+      ${ME ? `<button class="pill num" data-topup title="Баланс">${moneyK(balK())}</button>` : ''}
       <button class="icon-btn" data-act="cart" aria-label="Корзина">${ICON.cart}${cartN ? `<span class="badge">${cartN}</span>` : ''}</button>
       <button class="icon-btn hide-m" data-go="settings" aria-label="Настройки">${ICON.gear}</button>
       ${ME ? `<button class="avbtn" data-go="profile" aria-label="Профиль">${avatar(ME, '', S.profile.color)}</button>` : `<button class="btn sm" data-act="auth">Войти</button>`}
@@ -1415,22 +1351,25 @@ function posterBtn(x) {
 function viewShop() {
   const feat = ['Clair Obscur: Expedition 33', 'Elden Ring: Nightreign', 'Hollow Knight: Silksong'].map(n => SHOP.find(x => x.name === n));
   view().innerHTML = `
-    <div style="position:relative;overflow:hidden;min-height:70vh">
-      <div style="position:absolute;inset:0;z-index:5;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px 40px;background:rgba(8,8,16,.72);backdrop-filter:blur(4px)">
-        <div style="background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;max-width:440px;width:100%;text-align:center;box-shadow:var(--shadow);margin-top:12px">
-          <div style="font-family:var(--f-display);font-size:22px;font-weight:700;margin-bottom:10px">Пока не работает</div>
-          <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Раздел официальных продаж временно отключён. Загляните позже — или покупайте у продавцов в маркетплейсе.</p>
-          <button class="btn primary" data-go="market" style="margin-top:18px">К маркетплейсу</button>
-        </div>
+    <div style="position:relative">
+    <div style="filter:saturate(.7) brightness(.72);pointer-events:none;user-select:none">
+    <div class="hero-line"><div><h1>Магазин игр</h1><p class="muted" style="margin:6px 0 0;max-width:56ch">Игры и ключи от самой площадки Lutrix Game. Этот раздел отделён от маркетплейса продавцов.</p></div></div>
+    <div class="shop-hero" style="margin-top:20px">${feat.map(x => `<button class="feat" data-shop="${x.id}" style="background:${coverByName(x.name) ? `url(\'${esc(coverByName(x.name))}\') center/cover, ` : ''}${artBg(x.name)}"><span class="mono">${esc(mono(x.name))}</span><span class="pill num">${x.disc ? '−' + x.disc + '% · ' : ''}${money(shopPrice(x))}</span><h3>${esc(x.name)}</h3><span style="opacity:.85;font-size:14px">${x.genre} · ${x.year}</span></button>`).join('')}</div>
+    <div class="sec-head"><h2>Каталог <span class="muted num" id="shop-count" style="font-size:14px;font-family:var(--f-body)"></span></h2></div>
+    <div class="shop-layout"><aside class="fpanel" id="fpanel" data-open="${R.fopen}"></aside>
+    <section style="min-width:0"><div class="toolbar"><button class="btn f-toggle" data-act="ftoggle">${ICON.filter.replace('<svg', '<svg width="17" height="17"')} Фильтры</button>
+      <select id="ssort" aria-label="Сортировка" style="width:auto;margin-left:auto"><option value="pop">Популярные</option><option value="sale">Самые большие скидки</option><option value="new">Сначала новые</option><option value="asc">Сначала дешёвые</option><option value="desc">Сначала дорогие</option></select></div>
+      <div class="poster-grid" id="shop-grid"></div></section></div>
+    </div>
+    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;z-index:5;background:rgba(8,8,16,.55);backdrop-filter:blur(2px);border-radius:16px">
+      <div style="background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;max-width:420px;text-align:center;box-shadow:var(--shadow)">
+        <div style="font-family:var(--f-display);font-size:22px;font-weight:700;margin-bottom:10px">Пока не работает</div>
+        <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Раздел официальных продаж временно отключён. Загляните позже — или покупайте у продавцов в маркетплейсе.</p>
+        <button class="btn primary" data-go="market" style="margin-top:18px">К маркетплейсу</button>
       </div>
-      <div style="filter:saturate(.55) brightness(.55);pointer-events:none;user-select:none;max-height:70vh;overflow:hidden" aria-hidden="true">
-        <div class="hero-line"><div><h1>Магазин игр</h1><p class="muted" style="margin:6px 0 0;max-width:56ch">Игры и ключи от самой площадки Lutrix Game.</p></div></div>
-        <div class="shop-hero" style="margin-top:20px">${feat.map(x => `<button class="feat" style="background:${coverByName(x.name) ? `url(\'${esc(coverByName(x.name))}\') center/cover, ` : ''}${artBg(x.name)}"><span class="mono">${esc(mono(x.name))}</span><span class="pill num">${x.disc ? '−' + x.disc + '% · ' : ''}${money(shopPrice(x))}</span><h3>${esc(x.name)}</h3></button>`).join('')}</div>
-        <div class="sec-head"><h2>Каталог</h2></div>
-        <div class="poster-grid" id="shop-grid"></div>
-      </div>
+    </div>
     </div>`;
-  renderShopGrid();
+  $('#ssort').value = R.shopSort; renderShopFilters(); renderShopGrid();
 }
 function renderShopFilters() {
   $('#fpanel').innerHTML = `<h3>Фильтры</h3>
@@ -1442,8 +1381,8 @@ function renderShopFilters() {
 }
 function renderShopGrid() {
   const l = shopFiltered(), g = $('#shop-grid'); if (!g) return;
-  const cnt = $('#shop-count'); if (cnt) cnt.textContent = l.length;
-  g.innerHTML = l.length ? l.map(posterBtn).join('') : `<div class="empty" style="grid-column:1/-1">Игры не найдены.</div>`;
+  $('#shop-count').textContent = l.length;
+  g.innerHTML = l.length ? l.map(posterBtn).join('') : `<div class="empty" style="grid-column:1/-1">Игры не найдены. Измените фильтры или поисковый запрос.</div>`;
 }
 function shopModal(id) {
   const x = SHOP[id];
@@ -1451,14 +1390,14 @@ function shopModal(id) {
     <div style="display:flex;gap:14px;align-items:center">${tile(x)}<div style="min-width:0"><h2>${esc(x.name)}</h2><div class="muted" style="font-size:14px">${x.genre} · ${x.year}</div></div></div>
     <div class="chips">${x.plats.map(k => `<span class="tag">${PLAT[k]}</span>`).join('')}</div>
     <div class="price num" style="font-size:24px">${priceHtml(x)}${x.disc ? ` <span class="tag good" style="vertical-align:middle">−${x.disc}%</span>` : ''}</div>
-    <div class="auth-note" style="margin-top:8px">Магазин игр временно недоступен.</div>
+    <div class="auth-note" style="margin-top:8px">Магазин игр временно недоступен. Покупки в этом разделе пока отключены.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-close-btn>Закрыть</button></div>
   </div></div>`);
 }
 function cartDrawer() {
   openLayer(`<div class="drawer-bg" data-close><div class="drawer" role="dialog" aria-modal="true" aria-label="Корзина">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="font-family:var(--f-display);font-size:18px">Корзина</h2><button class="icon-btn" data-close-btn aria-label="Закрыть">${ICON.close}</button></div>
-    <div class="empty"><div style="font-weight:700;color:var(--fg);font-size:17px;margin-bottom:6px">Магазин временно недоступен</div><p style="margin:0">Официальные продажи игр пока отключены.</p></div>
+    <div class="empty"><div style="font-weight:700;color:var(--fg);font-size:17px;margin-bottom:6px">Магазин временно недоступен</div><p style="margin:0">Официальные продажи игр пока отключены. Товары у продавцов — в разделе «Маркет».</p></div>
     <button class="btn primary" data-go="market" data-close-btn style="margin-top:8px">К маркетплейсу</button>
   </div></div>`);
 }
@@ -1480,12 +1419,9 @@ function viewProfile() {
   }
   const p = S.profile, favs = S.favs.map(i => GAMES[i]).filter(Boolean);
   const todo = MY.sales.filter(o => o.status === 'paid').length;
-  const tabs = [['buys', 'Покупки'], ['sales', 'Продажи' + (todo ? ' · ' + todo : '')], ['offers', 'Мои объявления'], ['favs', 'Избранное']];
+  const tabs = [['buys', 'Покупки'], ['sales', 'Продажи' + (todo ? ' · ' + todo : '')], ['offers', 'Мои объявления'], ['wallet', 'Баланс'], ['favs', 'Избранное']];
   const open = MY.disputes.filter(o => o.status === 'dispute').length;
-  if (ME.owner) {
-    tabs.splice(2, 0, ['disputes', 'Споры' + (open ? ' · ' + open : '')]);
-    tabs.splice(tabs.length - 1, 0, ['wallet', 'Баланс']);
-  }
+  if (ME.owner) tabs.splice(2, 0, ['disputes', 'Споры' + (open ? ' · ' + open : '')]);
   if (!tabs.some(t => t[0] === R.ptab)) R.ptab = 'buys';
   let body;
   if (!MY.loaded) body = `<div class="empty">Загружаем…</div>`;
@@ -1499,7 +1435,7 @@ function viewProfile() {
     <div class="card profile-top">${avatar(ME, 'lg', p.color)}
       <div style="flex:1 1 220px;min-width:0"><h1>${esc(ME.name)}</h1><div class="muted" style="font-size:14px;overflow-wrap:anywhere">${esc(ME.email)}${ME.owner ? ' · <b style="color:var(--good)">Владелец</b>' : ''}</div>${p.bio ? `<p style="margin:8px 0 0;overflow-wrap:anywhere">${esc(p.bio)}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><label class="btn sm" style="cursor:pointer">Загрузить фото<input id="av-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>${ME.av ? '<button class="btn sm" data-avdel>Убрать фото</button>' : ''}</div></div>
-      ${ME.owner ? `<div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><div class="muted" style="font-size:13px">Баланс владельца</div><div class="price num">${moneyK(balK())}</div></div>` : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-start"><div class="muted" style="font-size:13px">Баланс</div><div class="price num">${moneyK(balK())}</div><button class="btn sm" data-topup>Пополнить (скоро)</button></div></div>
     <div class="two"><div class="card" style="min-width:0"><div class="sub-tabs">${tabs.map(([k, l]) => `<button class="chip" data-ptab="${k}" aria-pressed="${R.ptab === k}">${l}</button>`).join('')}</div>${body}</div>
       <div class="card form" style="align-self:start"><h2 style="font-family:var(--f-display);font-size:17px;font-weight:700">Данные профиля</h2>
         <label>Никнейм<input id="pf-name" maxlength="24" value="${esc(ME.name)}" disabled></label>
@@ -1704,13 +1640,14 @@ async function checkout() {
   } catch (e) { toast('Нет связи с сервером.'); }
 }
 
-/* ===== Пополнение баланса (отключено) ===== */
+/* ===== Пополнение баланса (временно отключено) ===== */
 const TU = { amount: '', fee: 100 };
 function parseRub(v) { const n = parseFloat(String(v).replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; }
 async function topupModal(needK) {
+  if (!ME) { openAuth('login', 'Войдите или зарегистрируйтесь.'); return; }
   openLayer(`<div class="modal-bg" data-close><div class="modal" role="dialog" aria-modal="true" aria-label="Пополнение баланса">
     <h2>Пополнение баланса</h2>
-    <div class="auth-note">Пополнение баланса временно недоступно.</div>
+    <div class="auth-note">Пополнение баланса временно недоступно. Сделки на маркетплейсе идут без удержания денег на площадке.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" data-close-btn>Закрыть</button></div>
   </div></div>`);
 }
@@ -1892,7 +1829,7 @@ function viewSettings() {
       ${tgl('notif.orders', S.notif.orders, 'Статусы заказов', 'Оплата, выдача, споры')}${tgl('notif.msgs', S.notif.msgs, 'Сообщения', 'Новые сообщения от продавцов и покупателей')}${tgl('notif.deals', S.notif.deals, 'Скидки и акции', 'Подборки раз в неделю')}</div>
     <div class="card"><h2 style="font-family:var(--f-display);font-size:16px;margin-bottom:6px">Безопасность и приватность</h2>
       ${tgl('twofa', S.twofa, 'Двухфакторная защита', 'Код при входе с нового устройства')}${tgl('showOnline', S.showOnline, 'Показывать статус «онлайн»', 'Видят покупатели и продавцы')}
-      <div class="row"><div><div class="t">Доступ к сайту</div><div class="d">Пароль на вход отключён до релиза. Сайт открыт всем в режиме превью.</div></div></div></div>
+      <div class="row"><div><div class="t">Пароль на вход в сайт</div><div class="d">Закрыть сайт на этом устройстве, снова потребуется пароль</div></div><button class="btn sm" data-act="logoutall">Закрыть сайт</button></div></div>
     ${promoCard()}
     <div class="card"><h2 style="font-family:var(--f-display);font-size:16px;margin-bottom:6px">Это устройство</h2>
       <div class="row"><div><div class="t">Сбросить настройки</div><div class="d">Очистит избранное, корзину и тему только на этом устройстве. Аккаунт, баланс и заказы останутся.</div></div><button class="btn sm danger" data-reset>Сбросить</button></div></div>
@@ -2182,121 +2119,6 @@ loadMe();
 loadSummary().then(() => render());
 setInterval(() => { if (ME && !document.hidden) refreshMe(); }, 30000);
 try { fetch('covers.json').then(r => r.ok ? r.json() : {}).then(j => { if (j && Object.keys(j).length) { COVERS = j; render(); } }).catch(() => {}); } catch (e) {}
-
-/* ===== Превью до релиза: таймер + снег ===== */
-(function releasePreview() {
-  // 31 декабря 2026, 23:59 по Москве (UTC+3)
-  const RELEASE_AT = Date.parse('2026-12-31T23:59:00+03:00');
-  const gate = document.getElementById('release-gate');
-  const canvas = document.getElementById('snow-canvas');
-  if (!gate || !canvas) return;
-
-  function openSite() {
-    document.body.classList.remove('prerelease');
-    gate.remove();
-    canvas.remove();
-    window.removeEventListener('resize', onResize);
-  }
-
-  function tick() {
-    const left = RELEASE_AT - Date.now();
-    if (left <= 0) { openSite(); return; }
-    const s = Math.floor(left / 1000);
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = s % 60;
-    const pad = n => String(n).padStart(2, '0');
-    const el = id => document.getElementById(id);
-    if (el('rg-d')) el('rg-d').textContent = String(d);
-    if (el('rg-h')) el('rg-h').textContent = pad(h);
-    if (el('rg-m')) el('rg-m').textContent = pad(m);
-    if (el('rg-s')) el('rg-s').textContent = pad(sec);
-  }
-  tick();
-  setInterval(tick, 1000);
-
-  // снег
-  const ctx = canvas.getContext('2d');
-  let W = 0, H = 0, flakes = [], piles = [];
-  const FLAKE_N = 120;
-
-  function onResize() {
-    W = canvas.width = window.innerWidth * (window.devicePixelRatio || 1);
-    H = canvas.height = window.innerHeight * (window.devicePixelRatio || 1);
-    canvas.style.width = window.innerWidth + 'px';
-    canvas.style.height = window.innerHeight + 'px';
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const scale = window.devicePixelRatio || 1;
-    ctx.scale(scale, scale);
-    if (!piles.length) piles = new Array(Math.ceil(window.innerWidth / 4)).fill(0);
-  }
-  function spawn(i) {
-    const ww = window.innerWidth, hh = window.innerHeight;
-    flakes[i] = {
-      x: Math.random() * ww,
-      y: Math.random() * hh - hh,
-      r: 1.2 + Math.random() * 3.2,
-      vy: 0.6 + Math.random() * 1.6,
-      vx: -0.4 + Math.random() * 0.8,
-      wobble: Math.random() * Math.PI * 2,
-      stickChance: 0.012 + Math.random() * 0.02
-    };
-  }
-  onResize();
-  for (let i = 0; i < FLAKE_N; i++) spawn(i);
-  window.addEventListener('resize', onResize);
-
-  // «снег на буквах» — лёгкая шапка на логотипе и заголовках через CSS-класс (уже в стилях)
-  function frame() {
-    if (!document.body.classList.contains('prerelease')) return;
-    const ww = window.innerWidth, hh = window.innerHeight;
-    ctx.clearRect(0, 0, ww, hh);
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
-    for (let i = 0; i < flakes.length; i++) {
-      const f = flakes[i];
-      f.wobble += 0.02;
-      f.x += f.vx + Math.sin(f.wobble) * 0.35;
-      f.y += f.vy;
-      // застревание на «крыше» карточки таймера
-      const card = gate.querySelector('.rg-card');
-      if (card) {
-        const r = card.getBoundingClientRect();
-        if (f.y + f.r >= r.top && f.y < r.top + 8 && f.x > r.left + 8 && f.x < r.right - 8 && Math.random() < f.stickChance * 3) {
-          // рисуем точку на карточке через canvas и респавним
-          ctx.beginPath(); ctx.arc(f.x, r.top + 2, f.r * 0.7, 0, Math.PI * 2); ctx.fill();
-          spawn(i); continue;
-        }
-      }
-      if (f.y > hh - 12) {
-        const idx = Math.min(piles.length - 1, Math.max(0, Math.floor(f.x / 4)));
-        piles[idx] = Math.min(28, (piles[idx] || 0) + f.r * 0.35);
-        spawn(i); continue;
-      }
-      if (f.x < -10) f.x = ww + 5;
-      if (f.x > ww + 10) f.x = -5;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // сугробы внизу
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.beginPath();
-    ctx.moveTo(0, hh);
-    for (let i = 0; i < piles.length; i++) {
-      const x = i * 4;
-      const y = hh - (piles[i] || 0);
-      ctx.lineTo(x, y);
-      // медленно оседают
-      if (piles[i] > 0.05) piles[i] *= 0.998;
-    }
-    ctx.lineTo(ww, hh);
-    ctx.closePath();
-    ctx.fill();
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
-})();
 </script>
 
 </body>
