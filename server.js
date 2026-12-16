@@ -203,6 +203,135 @@ f.addEventListener('submit',function(e){
 </body>
 </html>`;
 
+/* ============================================================
+   ЭКРАН «СКОРО ОТКРЫТИЕ»
+   ------------------------------------------------------------
+   До OPEN_AT посетитель видит серую витрину сайта, таймер и снег.
+   Ты до открытия входишь по паролю на странице /login.
+   Когда время пришло, сайт открывается сам, пароль больше не нужен.
+   Дату можно поменять тут или переменной окружения OPEN_AT на Render.
+   +03:00 — это московское время.
+   ============================================================ */
+const OPEN_AT = Date.parse((process.env.OPEN_AT || '').trim() || '2026-12-31T23:59:00+03:00');
+if (!Number.isFinite(OPEN_AT)) console.warn('OPEN_AT записан неверно: сайт останется под паролем.');
+const isOpen = () => Date.now() >= OPEN_AT; // при неверной дате всегда false
+
+const TEASER_HEAD = `<script>
+/* до открытия API закрыт: витрина рисуется без запросов к серверу */
+(function(){var real=window.fetch.bind(window);window.fetch=function(u,o){
+  if(String(u&&u.url||u).indexOf('/api/')>-1) return Promise.resolve(new Response('{}',{status:503}));
+  return real(u,o);};})();
+</script>
+<style>
+html,body{overflow:hidden!important;height:100%}
+body>*:not(#soon){filter:grayscale(.9) brightness(.62) blur(1.5px);pointer-events:none!important;user-select:none;-webkit-user-select:none}
+#soon{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px 16vh;background:radial-gradient(70% 60% at 50% 42%,rgba(9,9,17,.72),rgba(9,9,17,.38));color:#eef0fc;font-family:'Onest',system-ui,sans-serif;text-align:center}
+#soon canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+#soon .box{position:relative;z-index:1;width:min(560px,100%);padding:30px 22px 26px;border-radius:26px;background:rgba(15,15,27,.74);border:1px solid rgba(190,205,255,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 90px rgba(122,92,255,.16)}
+#soon img{display:block;margin:0 auto 20px;height:46px;width:auto;max-width:80%}
+#soon h1{margin:0;font-family:'Unbounded','Onest',sans-serif;font-weight:700;font-size:clamp(25px,6vw,38px);line-height:1.15;letter-spacing:-.02em;color:#fff}
+#soon p{margin:10px 0 0;color:#a9abc6;font-size:15px}
+#soon .t{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:24px 0 20px}
+#soon .c{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:14px 2px 10px}
+#soon .c b{display:block;font-family:'Unbounded','Onest',sans-serif;font-weight:500;font-size:clamp(26px,7.5vw,46px);line-height:1;font-variant-numeric:tabular-nums;background:linear-gradient(100deg,#4da3ff,#9a5cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#soon .c span{display:block;margin-top:8px;font-size:11px;color:#9b9db8}
+#soon .d{display:inline-block;padding:8px 14px;border-radius:999px;background:rgba(122,92,255,.14);border:1px solid rgba(154,92,255,.32);font-size:13px;font-weight:600}
+</style>`;
+
+const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро открытие">
+  <div class="box">
+    <img src="/logo.png" alt="Lutrix Game">
+    <h1>Скоро открытие</h1>
+    <p>Маркетплейс для игр и приложений. До запуска осталось:</p>
+    <div class="t">
+      <div class="c"><b data-k="d">--</b><span>дней</span></div>
+      <div class="c"><b data-k="h">--</b><span>часов</span></div>
+      <div class="c"><b data-k="m">--</b><span>минут</span></div>
+      <div class="c"><b data-k="s">--</b><span>секунд</span></div>
+    </div>
+    <div class="d">__DATE__</div>
+  </div>
+  <canvas aria-hidden="true"></canvas>
+</div>
+<script>
+(function(){
+  for (var i=0;i<document.body.children.length;i++){var el=document.body.children[i]; if(el.id!=='soon') el.inert=true;}
+  // время считаем по часам сервера, чтобы неверные часы на телефоне не портили таймер
+  var end=__OPEN_AT__, skew=__NOW__-Date.now(), done=false;
+  function tick(){
+    var left=Math.max(0,end-(Date.now()+skew)), t=Math.ceil(left/1000);
+    var v={d:Math.floor(t/86400),h:Math.floor(t/3600)%24,m:Math.floor(t/60)%60,s:t%60};
+    for (var k in v) document.querySelector('#soon [data-k='+k+']').textContent=(v[k]<10?'0':'')+v[k];
+    if(left<=0&&!done){done=true;setTimeout(function(){location.reload();},1500+Math.random()*4000);}
+  }
+  tick(); setInterval(tick,500);
+
+  var cv=document.querySelector('#soon canvas'), g=cv.getContext('2d');
+  var W=0,H=0,STEP=4,pile=[],cap=[],fl=[],last=0;
+  var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function flake(anywhere){
+    var z=Math.random();
+    return {x:Math.random()*W,y:anywhere?Math.random()*H:-10,r:1+z*2.6,v:28+z*62,a:.35+z*.6,p:Math.random()*6.28};
+  }
+  function size(){
+    var dpr=Math.min(devicePixelRatio||1,2), old=pile, oh=H;
+    W=cv.clientWidth; H=cv.clientHeight;
+    cv.width=W*dpr; cv.height=H*dpr; g.setTransform(dpr,0,0,dpr,0,0);
+    var n=Math.ceil(W/STEP)+1; pile=[]; cap=[];
+    for (var i=0;i<n;i++){
+      var u=i/(n-1);
+      var hill=.55+.25*Math.sin(u*7.3+.6)+.2*Math.sin(u*15.1+2);
+      cap.push(H*(.07+.11*hill));
+      pile.push(old.length?Math.min(cap[i],old[Math.round(u*(old.length-1))]*H/(oh||H)):cap[i]*(calm?.8:.12));
+    }
+    fl=[]; var c=Math.min(260,Math.round(W*H/5500));
+    for (var j=0;j<c;j++) fl.push(flake(true));
+  }
+  function land(x,r){
+    var c=Math.round(x/STEP), R=7;
+    for (var k=-R;k<=R;k++){
+      var i=c+k; if(i<0||i>=pile.length) continue;
+      var room=1-pile[i]/cap[i]; if(room<=0) continue;
+      pile[i]+=r*1.5*(1-Math.abs(k)/(R+1))*room;
+    }
+  }
+  function ground(dy,fill){
+    g.beginPath(); g.moveTo(0,H);
+    for (var i=0;i<pile.length;i++) g.lineTo(i*STEP,H-Math.max(0,pile[i]-dy));
+    g.lineTo(W,H); g.closePath(); g.fillStyle=fill; g.fill();
+  }
+  function frame(now){
+    var dt=Math.min(.05,(now-last)/1000||.016); last=now;
+    g.clearRect(0,0,W,H);
+    for (var i=0;i<fl.length;i++){
+      var f=fl[i];
+      if(!calm){
+        f.p+=dt; f.y+=f.v*dt; f.x+=Math.sin(f.p*1.3)*18*dt+8*dt;
+        if(f.x>W) f.x-=W; if(f.x<0) f.x+=W;
+        var col=Math.min(pile.length-1,Math.round(f.x/STEP));
+        if(f.y>=H-pile[col]){land(f.x,f.r);fl[i]=f=flake(false);}
+      }
+      g.globalAlpha=f.a; g.fillStyle='#fff'; g.beginPath(); g.arc(f.x,f.y,f.r,0,6.2832); g.fill();
+    }
+    g.globalAlpha=1;
+    var gr=g.createLinearGradient(0,H*.8,0,H);
+    gr.addColorStop(0,'#f4f7ff'); gr.addColorStop(1,'#b9c6ee');
+    ground(0,gr); ground(14,'rgba(160,178,230,.22)'); ground(38,'rgba(130,145,215,.2)');
+    if(!calm) requestAnimationFrame(frame);
+  }
+  size(); requestAnimationFrame(frame);
+  addEventListener('resize',function(){size(); if(calm) requestAnimationFrame(frame);});
+})();
+</script>`;
+
+function teaserPage() {
+  const date = 'Открываемся ' + new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(OPEN_AT) + ' по Москве';
+  const body = TEASER_BODY.replace('__DATE__', () => date).replace('__OPEN_AT__', OPEN_AT).replace('__NOW__', Date.now());
+  const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+  const end = html.lastIndexOf('</body>');
+  return (html.slice(0, end) + body + html.slice(end)).replace('<head>', () => '<head>' + TEASER_HEAD);
+}
+
 function lookup(id) {
   const c = cache.get(id);
   if (c && Date.now() - c.at < DAY) return Promise.resolve(c.url);
@@ -280,16 +409,20 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/login') {
-    if (isAuthed(req)) { res.writeHead(302, { Location: '/' }).end(); return; }
+    if (isAuthed(req) || isOpen()) { res.writeHead(302, { Location: '/' }).end(); return; }
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(LOGIN_PAGE);
     return;
   }
 
-  // всё остальное — только для вошедших по паролю
-  if (!isAuthed(req)) {
+  // до открытия всё остальное — только для вошедших по паролю
+  // (кроме обложек и логотипов: они нужны витрине на экране «Скоро открытие»)
+  const teaserAsset = req.method === 'GET' && (url.pathname === '/api/cover' || url.pathname === '/api/icon');
+  if (!isOpen() && !isAuthed(req) && !teaserAsset) {
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(LOGIN_PAGE);
+      let page = LOGIN_PAGE;
+      if (Number.isFinite(OPEN_AT)) { try { page = teaserPage(); } catch (e) { console.error('teaser', e.message); } }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(page);
       return;
     }
     res.writeHead(401, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }).end('{"error":"auth required"}');
