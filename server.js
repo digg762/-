@@ -8,13 +8,15 @@ const auth = require('./auth');
 const market = require('./market');
 
 /* ============================================================
-   ПАРОЛЬ НА ВХОД НА САЙТ — ОТКЛЮЧЁН
+   ПАРОЛЬ НА ВХОД НА САЙТ
    ------------------------------------------------------------
-   Сайт открыт всем до релиза. На клиенте показывается
-   превью (серый UI + таймер до 31.12.2026 23:59).
-   Старый код пароля оставлен на случай, если снова понадобится.
+   Меняй пароль прямо тут, в кавычках (переменная SITE_PASSWORD),
+   либо задай переменную окружения SITE_PASSWORD на Render —
+   тогда значение из кода использоваться не будет.
+   Пока пароль не введён, сайт никому не открывается:
+   все страницы и все /api/* закрыты сервером.
    ============================================================ */
-const SITE_PASSWORD = (process.env.SITE_PASSWORD || '').trim(); // пусто = пароль выключен
+const SITE_PASSWORD = (process.env.SITE_PASSWORD || 'lutrix-parol-2026').trim();
 
 const PORT = process.env.PORT || 3000;
 const KEY = (process.env.RAWG_KEY || '').trim();
@@ -98,8 +100,6 @@ function parseCookies(req) {
 }
 
 function isAuthed(req) {
-  // Пароль на вход отключён: сайт доступен всем (превью до релиза на клиенте)
-  if (!SITE_PASSWORD) return true;
   const t = parseCookies(req)[COOKIE];
   const m = /^(\d{10,15})\.([a-f0-9]{64})$/.exec(t || '');
   if (!m || Number(m[1]) < Date.now()) return false;
@@ -250,16 +250,17 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // ===== вход по паролю (работает только если SITE_PASSWORD задан) =====
+  // ===== вход по паролю =====
   if (url.pathname === '/api/login' && req.method === 'POST') {
-    const JSONH = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
-    if (!SITE_PASSWORD) { res.writeHead(200, JSONH).end('{"ok":true,"disabled":true}'); return; }
     const ip = clientIp(req);
+    const JSONH = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+    // сначала лимит, потом проверка: верный пароль тоже не проходит, пока попытки исчерпаны
     if (blocked('gate:' + ip, 10, 10 * MIN) || blocked('gate:*', 60, 10 * MIN)) { res.writeHead(429, JSONH).end('{"error":"too many attempts"}'); return; }
     let body = '';
     try { body = await readBody(req); } catch { res.writeHead(400, JSONH).end('{"error":"bad request"}'); return; }
     let password = '';
     try { password = String(JSON.parse(body).password || ''); } catch { password = ''; }
+    // сравниваем хэши: длина в байтах всегда одинаковая (русские буквы раньше роняли сервер)
     const sha = v => crypto.createHash('sha256').update(v).digest();
     const okPass = SITE_PASSWORD.length > 0 && crypto.timingSafeEqual(sha(password), sha(SITE_PASSWORD));
     if (!okPass) {
@@ -279,13 +280,14 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/login') {
-    // пароль выключен — сразу на главную
-    res.writeHead(302, { Location: '/' }).end();
+    if (isAuthed(req)) { res.writeHead(302, { Location: '/' }).end(); return; }
+    if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(LOGIN_PAGE);
     return;
   }
 
-  // если пароль снова включат через SITE_PASSWORD — старый гейт сработает
-  if (SITE_PASSWORD && !isAuthed(req)) {
+  // всё остальное — только для вошедших по паролю
+  if (!isAuthed(req)) {
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }).end(LOGIN_PAGE);
       return;
@@ -349,4 +351,4 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (SITE_PASSWORD ? (process.env.SITE_PASSWORD ? 'SITE_PASSWORD из окружения' : 'задан в server.js') : 'выключен, сайт открыт') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена, коды только в журнале') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));
+server.listen(PORT, () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (process.env.SITE_PASSWORD ? 'переменная окружения SITE_PASSWORD' : 'значение переменной SITE_PASSWORD в server.js') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена, коды только в журнале') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));
