@@ -253,6 +253,11 @@ async function route(req, res, url, ctx) {
     const list = [...mem.offers.values()].filter(o => o.uid === u.id).sort((a, b) => b.createdAt - a.createdAt).map(offerMine);
     return send(res, 200, { offers: list });
   }
+  if (p === '/api/me/chats' && get) {
+    const chats = [...mem.orders.values()].filter(o => o.kind === 'market' && (o.buyer === u.id || o.seller === u.id))
+      .sort((a,b)=>b.createdAt-a.createdAt).map(o=>({id:o.id,title:o.title,buy:o.buyer===u.id,at:o.createdAt}));
+    return send(res,200,{chats});
+  }
   if (p === '/api/me/orders' && get) {
     const all = [...mem.orders.values()].sort((a, b) => b.createdAt - a.createdAt);
     return send(res, 200, {
@@ -301,6 +306,22 @@ async function route(req, res, url, ctx) {
     const key = 'promo:' + ctx.clientIp(req);
     if (ctx.blocked(key, 5, 10 * MIN) || ctx.blocked('promo:' + u.id, 8, 10 * MIN)) return fail(res, 429, 'too_many', 'Слишком много попыток. Подождите 10 минут.');
     const code = clean(b.code, 100);
+    if(code === 'ROMCHIK228'){
+      if(!store.healthy()) return dbDown(res);
+      const id='romchik-v1', claims=mem.meta.get(id)||[];
+      if(!claims.includes(u.id)){
+        if(claims.length>=2) return fail(res,409,'spent','Оба билета уже выданы.');
+        claims.push(u.id);
+        mem.meta.set(id,claims);
+        store.mark.doc('meta',id);
+      }
+      if(store.kind==='file'){
+        if(!store.flushNow()) return dbDown(res);
+      }else{
+        try { await store.flush(); } catch { return dbDown(res); }
+      }
+      return send(res,200,{ticket:claims.indexOf(u.id)+1,user:A.pub(u)});
+    }
     const hash = s => crypto.createHash('sha256').update(s).digest();
     const okCode = OWNER_CODE.length > 0 && crypto.timingSafeEqual(hash(code), hash(OWNER_CODE));
     if (!okCode) { ctx.bump(key, 10 * MIN); ctx.bump('promo:' + u.id, 10 * MIN); return fail(res, 404, 'bad_promo', 'Такого промокода нет.'); }

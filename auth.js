@@ -147,6 +147,7 @@ const MAILS = {
 async function sendMail(kind, email, code) {
   const m = MAILS[kind];
   if (!MAIL_LIVE) {
+    if(process.env.RENDER || process.env.NODE_ENV==='production') throw Error('Почта не настроена');
     console.log(`[ПОЧТА НЕ ПОДКЛЮЧЕНА] ${m.dev} для ${email}: ${code}`);
     return 'dev';
   }

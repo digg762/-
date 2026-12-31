@@ -7,16 +7,7 @@ const crypto = require('crypto');
 const auth = require('./auth');
 const market = require('./market');
 
-/* ============================================================
-   ПАРОЛЬ НА ВХОД НА САЙТ
-   ------------------------------------------------------------
-   Меняй пароль прямо тут, в кавычках (переменная SITE_PASSWORD),
-   либо задай переменную окружения SITE_PASSWORD на Render —
-   тогда значение из кода использоваться не будет.
-   Пока пароль не введён, сайт никому не открывается:
-   все страницы и все /api/* закрыты сервером.
-   ============================================================ */
-const SITE_PASSWORD = (process.env.SITE_PASSWORD || 'lutrix-parol-2026').trim();
+const SITE_PASSWORD = (process.env.SITE_PASSWORD || '').trim();
 
 const PORT = process.env.PORT || 3000;
 const KEY = (process.env.RAWG_KEY || '').trim();
@@ -81,13 +72,7 @@ const inflight = new Map(); // id -> Promise
 /* ===== Защита паролем: сессии, куки, страница входа ===== */
 const COOKIE = 'lutrix_auth';
 const WEEK = 7 * DAY;
-// Вход по паролю подписан секретом и сам хранит срок действия, поэтому
-// переживает перезапуск и «засыпание» Render: заново вводить пароль не придётся.
-// Подпись зависит от SITE_PASSWORD: сменили пароль, и все старые входы перестали работать.
-const GATE_KEY = crypto.createHash('sha256').update('lutrix-gate:' + (process.env.SESSION_SECRET || '') + ':' + SITE_PASSWORD).digest();
-const gateSign = exp => crypto.createHmac('sha256', GATE_KEY).update(String(exp)).digest('hex');
-const gateToken = exp => exp + '.' + gateSign(exp);
-
+let betaSession;
 function parseCookies(req) {
   const out = {};
   const raw = req.headers.cookie;
@@ -100,11 +85,8 @@ function parseCookies(req) {
 }
 
 function isAuthed(req) {
-  const t = parseCookies(req)[COOKIE];
-  const m = /^(\d{10,15})\.([a-f0-9]{64})$/.exec(t || '');
-  if (!m || Number(m[1]) < Date.now()) return false;
-  const a = Buffer.from(m[2], 'hex'), b = Buffer.from(gateSign(m[1]), 'hex');
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
+  return !!SITE_PASSWORD && betaSession?.expires > Date.now() &&
+    parseCookies(req)[COOKIE] === betaSession.token;
 }
 
 // ограничение попыток: счётчики по ключу (IP, адрес почты и т.п.)
@@ -133,7 +115,8 @@ setInterval(() => {
 function readBody(req, limit = 8192) {
   return new Promise((resolve, reject) => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > limit) { reject(new Error('body too big')); req.destroy(); } });
+    req.setEncoding('utf8'); let bytes=0;
+    req.on('data', c => { bytes+=Buffer.byteLength(c); data += c; if (bytes > limit) { reject(new Error('body too big')); req.destroy(); } });
     req.on('end', () => resolve(data));
     req.on('error', reject);
   });
@@ -206,26 +189,19 @@ f.addEventListener('submit',function(e){
 /* ============================================================
    ЭКРАН «СКОРО ОТКРЫТИЕ»
    ------------------------------------------------------------
-   До OPEN_AT посетитель видит серую витрину сайта, таймер и снег.
-   Ты до открытия входишь по паролю на странице /login.
-   Когда время пришло, сайт открывается сам, пароль больше не нужен.
+   После отсчёта действует технический перерыв до PUBLIC_RELEASE=true.
    Дату можно поменять тут или переменной окружения OPEN_AT на Render.
    +03:00 — это московское время.
    ============================================================ */
 const OPEN_AT = Date.parse((process.env.OPEN_AT || '').trim() || '2026-12-31T23:59:00+03:00');
 if (!Number.isFinite(OPEN_AT)) console.warn('OPEN_AT записан неверно: сайт останется под паролем.');
-const isOpen = () => Date.now() >= OPEN_AT; // при неверной дате всегда false
+const isOpen = () => process.env.PUBLIC_RELEASE === 'true' && Date.now() >= OPEN_AT;
 
-const TEASER_HEAD = `<script>
-/* до открытия API закрыт: витрина рисуется без запросов к серверу */
-(function(){var real=window.fetch.bind(window);window.fetch=function(u,o){
-  if(String(u&&u.url||u).indexOf('/api/')>-1) return Promise.resolve(new Response('{}',{status:503}));
-  return real(u,o);};})();
-</script>
-<style>
+const TEASER_HEAD = `<style>
+*{box-sizing:border-box}body{margin:0;background:#090919}#soon{overflow:auto}#soon .box{margin:auto}#soon form{margin-top:24px}#soon input,#soon button{padding:13px;border:1px solid #7366cb;border-radius:12px;background:#191932;color:white;font:inherit;min-width:0}#soon button{cursor:pointer;background:#6948de}#soon output{display:block;color:#ffbaca;margin-top:8px}
 html,body{overflow:hidden!important;height:100%}
 body>*:not(#soon){filter:grayscale(.9) brightness(.62) blur(1.5px);pointer-events:none!important;user-select:none;-webkit-user-select:none}
-#soon{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px 16px 16vh;background:radial-gradient(70% 60% at 50% 42%,rgba(9,9,17,.72),rgba(9,9,17,.38));color:#eef0fc;font-family:'Onest',system-ui,sans-serif;text-align:center}
+#soon{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:20px 16px;background:radial-gradient(70% 60% at 50% 42%,rgba(9,9,17,.72),rgba(9,9,17,.38));color:#eef0fc;font-family:'Onest',system-ui,sans-serif;text-align:center}
 #soon canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 #soon .box{position:relative;z-index:1;width:min(560px,100%);padding:30px 22px 26px;border-radius:26px;background:rgba(15,15,27,.74);border:1px solid rgba(190,205,255,.16);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 24px 70px rgba(0,0,0,.55),0 0 90px rgba(122,92,255,.16)}
 #soon img{display:block;margin:0 auto 20px;height:46px;width:auto;max-width:80%}
@@ -250,6 +226,10 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
       <div class="c"><b data-k="s">--</b><span>секунд</span></div>
     </div>
     <div class="d">__DATE__</div>
+    <form id="beta"><label for="key">Код бета-теста</label>
+      <div style="display:flex;gap:8px;margin-top:10px"><input style="flex:1" id="key" type="password" maxlength="128" required autocomplete="off"><button>Войти</button></div>
+      <output aria-live="polite"></output>
+    </form>
   </div>
   <canvas aria-hidden="true"></canvas>
 </div>
@@ -262,9 +242,22 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
     var left=Math.max(0,end-(Date.now()+skew)), t=Math.ceil(left/1000);
     var v={d:Math.floor(t/86400),h:Math.floor(t/3600)%24,m:Math.floor(t/60)%60,s:t%60};
     for (var k in v) document.querySelector('#soon [data-k='+k+']').textContent=(v[k]<10?'0':'')+v[k];
-    if(left<=0&&!done){done=true;setTimeout(function(){location.reload();},1500+Math.random()*4000);}
+    if(left<=0&&!done){done=true;if(__RELEASE__) return location.reload();
+      document.querySelector('#soon h1').textContent='Технический перерыв';
+      document.querySelector('#soon p').textContent='Мы готовим площадку к открытию.';
+      document.querySelectorAll('#soon .t,#soon .d').forEach(function(n){n.style.display='none'});}
   }
-  tick(); setInterval(tick,500);
+  tick(); if(!done) setInterval(tick,500);
+  document.getElementById('beta').onsubmit=async function(e){
+    e.preventDefault();
+    var msg=this.querySelector('output'), key=document.getElementById('key');
+    try{
+      var r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:key.value})});
+      key.value='';
+      if(r.ok) return location.replace('/');
+      msg.textContent=r.status===429?'Слишком много попыток. Подождите 10 минут.':r.status===409?'Бета-доступ уже занят.':'Неверный код';
+    }catch(err){msg.textContent='Ошибка подключения';}
+  };
 
   var cv=document.querySelector('#soon canvas'), g=cv.getContext('2d');
   var W=0,H=0,STEP=4,pile=[],cap=[],fl=[],last=0;
@@ -327,9 +320,7 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
 function teaserPage() {
   const date = 'Открываемся ' + new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(OPEN_AT) + ' по Москве';
   const body = TEASER_BODY.replace('__DATE__', () => date).replace('__OPEN_AT__', OPEN_AT).replace('__NOW__', Date.now());
-  const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
-  const end = html.lastIndexOf('</body>');
-  return (html.slice(0, end) + body + html.slice(end)).replace('<head>', () => '<head>' + TEASER_HEAD);
+  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
 }
 
 function lookup(id) {
@@ -366,6 +357,19 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options','DENY');
+  res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'");
+  res.setHeader('Cache-Control','no-store');
+  if(req.method==='POST'){
+    if(req.headers.origin){
+      try{if(new URL(req.headers.origin).host!==req.headers.host) return res.writeHead(403).end();}
+      catch{return res.writeHead(403).end();}
+    }
+    if(req.headers['sec-fetch-site']==='cross-site') return res.writeHead(403).end();
+    const key='post:'+clientIp(req);
+    if(blocked(key,90,MIN)) return res.writeHead(429).end();
+    bump(key,MIN);
+  }
   let url;
   try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400).end('bad request'); return; }
 
@@ -397,12 +401,15 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(401, JSONH).end('{"error":"wrong password"}'); return;
     }
     clearBucket('gate:' + ip);
-    setSessionCookie(req, res, gateToken(Date.now() + WEEK), WEEK / 1000);
+    if(betaSession?.expires>Date.now() && !isAuthed(req)) return res.writeHead(409,JSONH).end('{}');
+    betaSession={token:crypto.randomBytes(32).toString('hex'),expires:Date.now()+WEEK};
+    setSessionCookie(req,res,betaSession.token,WEEK/1000);
     res.writeHead(200, JSONH).end('{"ok":true}');
     return;
   }
 
   if (url.pathname === '/api/logout' && req.method === 'POST') {
+    if(isAuthed(req)) betaSession=null;
     setSessionCookie(req, res, '', 0);
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }).end('{"ok":true}');
     return;
@@ -416,9 +423,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   // до открытия всё остальное — только для вошедших по паролю
-  // (кроме обложек и логотипов: они нужны витрине на экране «Скоро открытие»)
-  const teaserAsset = req.method === 'GET' && (url.pathname === '/api/cover' || url.pathname === '/api/icon');
-  if (!isOpen() && !isAuthed(req) && !teaserAsset) {
+
+  if (!isOpen() && !isAuthed(req)) {
     if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {
       let page = LOGIN_PAGE;
       if (Number.isFinite(OPEN_AT)) { try { page = teaserPage(); } catch (e) { console.error('teaser', e.message); } }
@@ -474,6 +480,7 @@ const server = http.createServer(async (req, res) => {
   // статика
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400).end('bad request'); return; }
+  if (rel.includes('\0')) return res.writeHead(400).end();
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(404).end('not found'); return; }
@@ -484,4 +491,7 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (process.env.SITE_PASSWORD ? 'переменная окружения SITE_PASSWORD' : 'значение переменной SITE_PASSWORD в server.js') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена, коды только в журнале') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));
+server.requestTimeout=30000;
+server.headersTimeout=15000;
+server.maxRequestsPerSocket=200;
+server.listen(PORT, () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (process.env.SITE_PASSWORD ? 'переменная окружения SITE_PASSWORD' : 'бета-вход отключён') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));

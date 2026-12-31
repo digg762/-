@@ -39,7 +39,7 @@ class FileStore {
       if (j && j.users) Object.assign(mem.users, j.users);
       if (j && j.sessions) for (const [h, s] of Object.entries(j.sessions)) if (s.exp > Date.now()) mem.sessions.set(h, s);
       for (const k of DOC_KINDS) if (j && j[k]) for (const [id, v] of Object.entries(j[k])) mem[k].set(id, v);
-    } catch { /* файла ещё нет */ }
+    } catch(e){if(e.code!=='ENOENT') throw e;}
     process.on('SIGTERM', () => { this.flushNow(); process.exit(0); });
   }
   flushNow() {
@@ -50,7 +50,7 @@ class FileStore {
       const out = { users: this.mem.users, sessions: Object.fromEntries(this.mem.sessions) };
       for (const k of DOC_KINDS) out[k] = Object.fromEntries(this.mem[k]);
       fs.writeFileSync(tmp, JSON.stringify(out));
-      fs.renameSync(tmp, this.file);
+      fs.renameSync(tmp, this.file); return true;
     } catch (e) { console.error('Не удалось сохранить данные:', e.message); }
   }
   healthy() { return true; }
@@ -170,10 +170,7 @@ function createStore(dataDir) {
     let Pool = null;
     try { Pool = require('pg').Pool; } catch { /* пакета нет */ }
     if (Pool) return { store: new PgStore(url, Pool), note: 'Postgres (DATABASE_URL)' };
-    return {
-      store: new FileStore(dataDir),
-      note: 'ФАЙЛ. DATABASE_URL задан, но пакет pg не установлен: на Render в Build Command впишите npm install и сделайте повторный деплой. Пока данные пропадают при перезапуске.'
-    };
+    throw Error('DATABASE_URL задан, установите pg через npm install');
   }
   return { store: new FileStore(dataDir), note: 'файл (DATABASE_URL не задан, данные пропадают при перезапуске на Render)' };
 }
