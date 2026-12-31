@@ -128,7 +128,7 @@ function setSessionCookie(req, res, token, maxAge) {
 
 const LOGIN_PAGE = `<!doctype html>
 <html lang="ru">
-<head><link rel="icon" href="data:,">
+<head><link rel="icon" href="/lg.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lutrix Game</title>
@@ -320,7 +320,7 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
 function teaserPage() {
   const date = 'Открываемся ' + new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(OPEN_AT) + ' по Москве';
   const body = TEASER_BODY.replace('__DATE__', () => date).replace('__OPEN_AT__', OPEN_AT).replace('__NOW__', Date.now());
-  return '<!doctype html><html lang="ru"><head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
+  return '<!doctype html><html lang="ru"><head><link rel="icon" href="/lg.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
 }
 
 function lookup(id) {
@@ -354,6 +354,7 @@ function lookup(id) {
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
+const iconLG=fs.readFileSync(path.join(PUBLIC,'lg.svg'));
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -375,6 +376,10 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/healthz') { res.writeHead(200).end('ok'); return; }
 
+  if(['/lg.svg','/favicon.ico'].includes(url.pathname)){
+    res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'public,max-age=3600'});
+    return res.end(iconLG);
+  }
   if (url.pathname === '/logo.png') {
     fs.readFile(path.join(PUBLIC, 'logo.png'), (err, buf) => {
       if (err) { res.writeHead(404).end('not found'); return; }
@@ -494,4 +499,4 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout=30000;
 server.headersTimeout=15000;
 server.maxRequestsPerSocket=200;
-server.listen(PORT, () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (process.env.SITE_PASSWORD ? 'переменная окружения SITE_PASSWORD' : 'бета-вход отключён') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));
+server.listen(PORT, '127.0.0.1', () => console.log('Lutrix Game запущен на порту ' + PORT + ' (вход по паролю: ' + (process.env.SITE_PASSWORD ? 'переменная окружения SITE_PASSWORD' : 'бета-вход отключён') + ')' + ' (владелец: ' + (market.ownerConfigured ? 'OWNER_CODE задан' : 'OWNER_CODE не задан, стать владельцем нельзя') + ') (комиссия пополнения: ' + (market.FEE / 100) + ' ₽) (почта: ' + (auth.mode === 'live' ? (auth.provider === 'brevo' ? 'Brevo' : 'Resend') + ' подключён' : 'не подключена') + ') (хранилище: ' + auth.storeNote + ')' + (KEY ? '' : ' (RAWG_KEY не задан: обложек игр не будет)') + (CLIENT ? '' : ' (BRANDFETCH_CLIENT_ID не задан: логотипов приложений не будет)')));

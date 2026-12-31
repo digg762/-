@@ -164,12 +164,25 @@ function orderRole(o, u) {
   if (o.seller === u.id) return 'seller';
   return u.owner && o.dispute ? 'owner' : '';
 }
-function chatView(o, u) {
-  return (o.chat || []).map(m => {
-    const a = mem.users[m.from];
-    return { mine: m.from === u.id, name: a ? a.name : 'Удалён', role: m.from === o.buyer ? 'покупатель' : m.from === o.seller ? 'продавец' : 'владелец', text: m.text, at: m.at };
+function summary(o,u){
+  const peer=sellerView(o.buyer===u.id?o.seller:o.buyer);
+  const items=o.chat||[], last=items.at(-1), seen=o.seen?.[u.id]||0;
+  return {id:o.id,title:o.title,gid:o.gid,offerId:o.offerId,peer,at:last?.at||o.createdAt,
+    unread:items.slice(seen).filter(m=>m.from!==u.id).length,
+    preview:last?(last.text||'Фото').slice(0,110):'Начните переписку',
+    mine:last?.from===u.id, read:(o.seen?.[peer.id]||0)>=items.length};
+}
+function chatView(o,u){
+  return (o.chat||[]).map((m,i)=>{
+    const peer=m.from===o.buyer?o.seller:o.buyer;
+    return {mine:m.from===u.id,name:mem.users[m.from]?.name||'Удалён',
+      role:m.from===o.buyer?'покупатель':m.from===o.seller?'продавец':'владелец',
+      read:(o.seen?.[peer]||0)>i,text:m.text,at:m.at,
+      image:m.image?'/api/orders/photo?id='+encodeURIComponent(o.id)+'&n='+i:null};
   });
 }
+
+
 // письмо участнику; не больше 20 в час на человека, чтобы не съесть дневной лимит писем
 function mailUser(ctx, uid, subject, lines) {
   const to = mem.users[uid];
@@ -255,7 +268,7 @@ async function route(req, res, url, ctx) {
   }
   if (p === '/api/me/chats' && get) {
     const chats = [...mem.orders.values()].filter(o => o.kind === 'market' && (o.buyer === u.id || o.seller === u.id))
-      .sort((a,b)=>b.createdAt-a.createdAt).map(o=>({id:o.id,title:o.title,buy:o.buyer===u.id,at:o.createdAt}));
+      .map(o=>summary(o,u)).sort((a,b)=>b.at-a.at);
     return send(res,200,{chats});
   }
   if (p === '/api/me/orders' && get) {
@@ -272,14 +285,23 @@ async function route(req, res, url, ctx) {
       .map(o => Object.assign(orderSellerView(o), { seller: sellerView(o.seller), secret: o.secret || '' }));
     return send(res, 200, { disputes: list });
   }
+  if (p === '/api/orders/photo' && get) {
+    const o=mem.orders.get(url.searchParams.get('id'));
+    const n=Number(url.searchParams.get('n'));
+    const img=orderRole(o,u)&&Number.isInteger(n)&&parseAvatar(o.chat?.[n]?.image);
+    if(!img) return fail(res,404,'missing','Фото недоступно.');
+    res.writeHead(200,{'Content-Type':img.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"});
+    return res.end(img.buf);
+  }
   if (p === '/api/orders/chat' && get) {
-    const o = mem.orders.get(String(url.searchParams.get('id') || ''));
-    if (!orderRole(o, u)) return fail(res, 404, 'not_found', 'Заказ не найден.');
-    return send(res, 200, { title: o.title, messages: chatView(o, u) });
+    const o=mem.orders.get(url.searchParams.get('id'));
+    if(!orderRole(o,u)) return fail(res,404,'not_found','Заказ не найден.');
+    return send(res,200,{...summary(o,u),messages:chatView(o,u)});
   }
 
+
   if (!post) return fail(res, 404, 'not_found', 'Не найдено');
-  const parsed = await readJson(req, ctx, p === '/api/me/avatar' ? 120000 : 20000);
+  const parsed = await readJson(req, ctx, p === '/api/me/avatar' || p === '/api/orders/message' ? 120000 : 20000);
   if (parsed.bad) return fail(res, parsed.bad, 'bad_request', 'Некорректный запрос');
   const b = parsed.body;
 
@@ -477,17 +499,31 @@ async function route(req, res, url, ctx) {
   }
 
   /* --- чат заказа --- */
+  if(p==='/api/orders/read'){
+    const o=mem.orders.get(b.id);
+    if(!orderRole(o,u))return fail(res,404,'missing','Чат недоступен.');
+    if(!Number.isInteger(b.count)||b.count<0||b.count>(o.chat||[]).length)return fail(res,400,'count','Неверная отметка.');
+    o.seen ||= {};
+    if((o.seen[u.id]||0)<b.count){
+      o.seen[u.id]=b.count;
+      store.mark.doc('orders',o.id);await commit();
+    }
+    return send(res,200,{ok:true});
+  }
   if (p === '/api/orders/message') {
     if (!store.healthy()) return dbDown(res);
     const o = mem.orders.get(String(b.id || ''));
     if (!orderRole(o, u)) return fail(res, 404, 'not_found', 'Заказ не найден.');
     if (ctx.blocked('msg:' + u.id, 40, 5 * MIN)) return fail(res, 429, 'too_many', 'Слишком много сообщений. Подождите немного.');
     const text = clean(b.text, 1000, true);
-    if (!text) return fail(res, 400, 'empty', 'Напишите сообщение.');
+    const image=b.image||null;
+    if(image && (typeof image!=='string'||!parseAvatar(image)))return fail(res,400,'image','Нужно изображение JPEG, PNG или WebP до 60 КБ после сжатия.');
+    if(image && (o.chat||[]).filter(m=>m.image).length>=6)return fail(res,400,'limit','В этом чате уже есть 6 фото.');
+    if(!text&&!image)return fail(res,400,'empty','Введите текст или добавьте фото.');
     o.chat = o.chat || [];
     if (o.chat.length >= MAX_CHAT) return fail(res, 400, 'chat_full', 'В чате заказа не больше ' + MAX_CHAT + ' сообщений.');
     ctx.bump('msg:' + u.id, 5 * MIN);
-    o.chat.push({ from: u.id, text, at: Date.now() });
+    o.chat.push({ from: u.id, text, image, at: Date.now() });
     store.mark.doc('orders', o.id); await commit();
     return send(res, 200, { ok: true, messages: chatView(o, u) });
   }
