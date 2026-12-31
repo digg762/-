@@ -86,20 +86,142 @@ function platformIncome(amt, type, note, ref) {
 /* ===== объявления ===== */
 const offersCache = { n: -1, ver: 0, data: null };
 const touchOffers = () => { offersCache.ver++; };
-const liveOffer = o => o.status === 'active' && o.stock > 0;
+const liveOffer=o=>o.status==='active'&&o.stock>0&&!mem.users[o.uid]?.vacation&&!banned6(mem.users[o.uid]);
+
+const online6=new Map(),typing6=new Map(),visitors6=new Map();
+const now6=()=>Date.now(), banned6=u=>u?.until>now6();
+const cfg6=()=>mem.meta.get('community')||{news:[],reports:[],audit:[],promos:[],days:{}};
+function save6(c){mem.meta.set('community',c);store.mark.doc('meta','community')}
+function notify6(id,text,link=''){
+ const a=mem.users[id];if(!a)return;
+ a.alerts=[{text,link,at:now6(),id:rid()},...a.alerts||[]].slice(0,80);store.mark.user(id)
+}
+function person6(u){return {...sellerView(u.id),bio:u.bio||'',handle:u.handle||u.id,frame:u.frame||0,cover:u.cover||0,
+ since:u.createdAt,vacation:!!u.vacation,history:u.names||[],blocked:banned6(u)}}
+function own6(u){return {profile:person6(u),fav:u.fav||[],follow:u.follow||[],blocked:u.blocked||[],pins:u.pins||[],archive:u.archive||[],
+ alerts:u.alerts||[],lastRead:u.lastRead||0,logins:u.logins||[],otp:!!u.otp,mod:!!u.mod,quick:u.quick||[],recent:u.recent||[]}}
+const denied6=(a,b)=>a?.blocked?.includes(b?.id)||b?.blocked?.includes(a?.id)
+function media6(o,m,n){return m.voice?'/api/orders/voice?id='+encodeURIComponent(o.id)+'&n='+n:null}
+function communityGet(req,res,url,ctx){
+ const u=A.userFromReq(req),c=cfg6(),key=url.searchParams.get('id')||'',op=url.searchParams.get('op');
+ const ok=x=>send(res,200,x),bad=()=>fail(res,404,'missing','Недоступно.');
+ if(op==='feed'){
+   const day=new Date().toISOString().slice(0,10);
+   const visit=crypto.createHash('sha256').update(day+ctx.clientIp(req)).digest('hex');
+   if(!visitors6.has(visit)){
+     if(visitors6.size>20000)visitors6.clear();
+     visitors6.set(visit,true);c.days[day]=(c.days[day]||0)+1;save6(c);commit().catch(()=>{});
+   }
+   const week=new Map();
+   for(const o of mem.orders.values())if(o.kind==='market'&&o.status==='completed'&&o.completedAt>now6()-7*DAY)week.set(o.offerId,(week.get(o.offerId)||0)+1);
+   return ok({news:c.news,week:[...week].sort((a,b)=>b[1]-a[1]).map(([id])=>mem.offers.get(id)).filter(o=>o&&liveOffer(o)).slice(0,6).map(offerPublic),maintenance:!!c.maintenance});
+ }
+ if(op==='find'){
+   const q=key.toLowerCase().slice(0,50);
+   return ok({people:Object.values(mem.users).filter(x=>x.verified&&!banned6(x)&&[x.name,x.handle||x.id].some(n=>n?.toLowerCase().includes(q))).slice(0,40).map(person6)})
+ }
+ if(op==='profile'){
+   const a=Object.values(mem.users).find(x=>x.verified&&(x.id===key||x.handle===key.toLowerCase()));
+   if(!a)return bad()
+   const reviews=[...mem.orders.values()].filter(o=>o.seller===a.id&&o.review&&o.status==='completed').map(o=>({
+     id:o.review.ref||crypto.createHash('sha256').update(o.id).digest('hex').slice(0,24),...o.review,title:o.title,buyer:sellerView(o.buyer)
+   })).sort((a,b)=>b.at-a.at)
+   const offers=[...mem.offers.values()].filter(o=>o.uid===a.id&&liveOffer(o)).sort((a,b)=>b.sold-a.sold).map(offerPublic)
+   return ok({person:person6(a),reviews,offers,followers:Object.values(mem.users).filter(x=>x.follow?.includes(a.id)).length})
+ }
+ if(op==='items')return ok({offers:key.split(',').slice(0,100).map(i=>mem.offers.get(i)).filter(o=>o&&liveOffer(o)).map(offerPublic)})
+ if(!u)return fail(res,401,'login_required','Войдите в аккаунт.')
+ if(op==='me')return ok(own6(u))
+ if(op==='admin'&&(u.owner||u.mod))return ok({people:Object.values(mem.users).filter(x=>x.verified).map(x=>({...person6(x),mod:!!x.mod})),reports:c.reports,audit:c.audit,days:c.days,maintenance:!!c.maintenance,news:c.news,promos:u.owner?c.promos.map(({key,limit,uses})=>({key,limit,count:uses.length})):[]})
+ return bad()
+}
+async function communityPost(u,b,res,ctx){
+ const c=cfg6(),op=b.op,id=String(b.id||''),target=Object.hasOwn(mem.users,id)?mem.users[id]:null;
+ const o=mem.orders.get(id),item=mem.offers.get(id),text=clean(b.text,450,true);
+ const no=(msg='Действие недоступно.')=>fail(res,400,'invalid',msg)
+ const log=(what)=>{c.audit=[{actor:u.name,at:now6(),what},...c.audit].slice(0,200);save6(c)}
+ if(op==='typing'){
+   if(!orderRole(o,u)||denied6(u,mem.users[o.buyer===u.id?o.seller:o.buyer]))return no()
+   typing6.set(id,{from:u.id,at:now6()});return send(res,200,{ok:true})
+ }
+ if(!store.healthy())return dbDown(res);
+ if(ctx.blocked('community:'+u.id,65,MIN))return no('Подождите минуту.')
+ ctx.bump('community:'+u.id,MIN)
+ if(op==='profile'){
+   const name=clean(b.name,30),handle=clean(b.handle,32).toLowerCase()
+   if(name.length<2||!(/^[a-z0-9_]{3,30}$/).test(handle))return no('Имя от 2 символов. Адрес — 3–30 латинских букв, цифр или _.')
+   if(Object.values(mem.users).some(x=>x.id!==u.id&&(x.handle===handle||x.id===handle||x.name?.toLowerCase()===name.toLowerCase()&&name!==u.name)))return no('Это имя или адрес заняты.')
+   if(name!==u.name)u.names=[{name:u.name,at:now6()},...u.names||[]].slice(0,10)
+   Object.assign(u,{name,handle,bio:clean(b.bio,340,true),frame:[1,2].includes(b.frame)?b.frame:0,cover:[1,2].includes(b.cover)?b.cover:0,vacation:!!b.vacation,quick:clean(b.quick,500,true).split('\n').filter(Boolean).slice(0,6)})
+   touchOffers()
+ }else if(['fav','follow','blocked','pins','archive'].includes(op)){
+   if(op==='fav'?!item:['follow','blocked'].includes(op)?(!target||target===u):!orderRole(o,u))return no()
+   const arr=u[op]||[];u[op]=arr.includes(id)?arr.filter(x=>x!==id):[id,...arr].slice(0,100)
+ }else if(op==='seen'){u.lastRead=now6()}
+ else if(op==='view'&&item&&liveOffer(item)){
+   u.recent=[id,...(u.recent||[]).filter(i=>i!==id)].slice(0,30)
+   if(item.uid!==u.id){item.views=(item.views||0)+1;store.mark.doc('offers',id)}
+ }else if(op==='photos'&&item?.uid===u.id){
+   if(!Array.isArray(b.pics)||b.pics.length>3||!b.pics.every(p=>typeof p==='string'&&parseAvatar(p)))return no('Допускается до трёх фотографий.')
+   item.pics=b.pics;item.picVersion=Date.now();store.mark.doc('offers',id)
+ }else if(op==='quote'&&item&&liveOffer(item)&&item.uid!==u.id){
+   const amount=parsePrice(b.price)
+   if(!Number.isFinite(amount)||amount<100||amount>=item.price||denied6(u,mem.users[item.uid]))return no('Цена должна быть от 1 ₽ и ниже текущей.')
+   if(ctx.blocked('quote:'+u.id+id,1,HOUR))return no('Предложение уже отправлено.')
+   ctx.bump('quote:'+u.id+id,HOUR);notify6(item.uid,u.name+' предлагает '+rub(amount)+' за «'+item.title+'»','user:'+u.id)
+ }else if(op==='reply'){
+   const sale=[...mem.orders.values()].find(x=>x.review&&x.seller===u.id&&crypto.createHash('sha256').update(x.id).digest('hex').slice(0,24)===id)
+   if(!sale||!text)return no()
+   sale.review.reply=text;store.mark.doc('orders',sale.id);notify6(sale.buyer,'Ответ на отзыв о «'+sale.title+'»','user:'+u.id)
+ }else if(op==='react'&&orderRole(o,u)){
+   const m=Number.isInteger(b.n)&&o.chat?.[b.n]
+   if(!m||!['👍','❤️','🔥','😂','😮','👎'].includes(b.icon)||denied6(mem.users[o.buyer],mem.users[o.seller]))return no()
+   m.reacts ||= {};if(m.reacts[u.id]===b.icon)delete m.reacts[u.id];else m.reacts[u.id]=b.icon
+   store.mark.doc('orders',id)
+ }else if(op==='report'&&text&&target){
+   if(ctx.blocked('report:'+u.id,6,HOUR))return no('Лимит обращений на час исчерпан.')
+   ctx.bump('report:'+u.id,HOUR)
+   c.reports=[{id:rid(),by:u.id,who:id,text,at:now6()},...c.reports].slice(0,200);save6(c)
+ }else if((u.owner||u.mod)&&op==='resolve'){
+   const r=c.reports.find(x=>x.id===id);if(!r)return no()
+   r.done=true;notify6(r.by,'Обращение рассмотрено. '+text);log('Рассмотрено обращение '+id)
+ }else if((u.owner||u.mod)&&op==='ban'&&target&&!target.owner&&target!==u&&(u.owner||!target.mod)){
+   if(![0,1,7,30,-1].includes(b.days))return no()
+   target.until=b.days===-1?8640000000000000:b.days?now6()+b.days*DAY:0
+   if(target.until)for(const [k,v] of mem.sessions)if(v.uid===id){mem.sessions.delete(k);store.mark.session(k)}
+   store.mark.user(id);touchOffers();log('Блокировка '+target.name+' · дней '+b.days)
+ }else if(u.owner&&['badge','mod'].includes(op)&&target&&!target.owner){
+   target[op]=!target[op];store.mark.user(id);log(op+' · '+target.name+' · '+target[op])
+ }else if(u.owner&&op==='pause'){
+   c.maintenance=!c.maintenance;log('Технический перерыв · '+c.maintenance)
+ }else if(u.owner&&op==='news'){
+   const media=String(b.image||''),link=String(b.link||'')
+   if(!text||!b.title||![media,link].every(x=>/^https:\/\/[^\\s"<>]{3,600}$/.test(x)))return no('Укажите заголовок, текст и две HTTPS-ссылки.')
+   c.news=[{id:rid(),app:!!b.app,row:['Lutrix',new Date().toLocaleDateString('ru-RU'),clean(b.title,120),text,link,media]},...c.news].slice(0,40);log('Публикация '+clean(b.title,120))
+ }else if(u.owner&&op==='removeNews'){
+   c.news=c.news.filter(x=>x.id!==id);log('Снята новость '+id)
+ }else if(u.owner&&op==='promo'){
+   const key=clean(b.key,32).toUpperCase()
+   if(!/^[A-Z0-9_-]{4,32}$/.test(key)||key==='ROMCHIK228'||key===OWNER_CODE.toUpperCase()||!text||!Number.isInteger(b.limit)||b.limit<1||b.limit>500||c.promos.some(x=>x.key===key)||c.promos.length>=100)return no('Укажите уникальный код, текст и лимит 1–500.')
+   c.promos.push({key,limit:b.limit,text,uses:[]});log('Создан промокод')
+ }else return no()
+ store.mark.user(u.id);await commit();return send(res,200,{ok:true,...own6(u)})
+}
+
+
 function sellerView(uid) {
   if (!uid) return { id: '', name: 'Lutrix Game', av: 0, deals: 0, owner: true };
   const s = mem.users[uid];
-  return s ? { id: s.id, name: s.name, av: s.avv || 0, deals: s.sales || 0, owner: !!s.owner, reviews: s.rcount || 0, rating: s.rcount ? Math.round(s.rsum / s.rcount * 10) / 10 : 0 } : { id: uid, name: 'Удалён', av: 0, deals: 0 };
+  return s ? { id: s.id, badge:!!s.badge, frame:s.frame||0, lastActive:s.lastActive||0, name: s.name, av: s.avv || 0, deals: s.sales || 0, owner: !!s.owner, reviews: s.rcount || 0, rating: s.rcount ? Math.round(s.rsum / s.rcount * 10) / 10 : 0 } : { id: uid, name: 'Удалён', av: 0, deals: 0 };
 }
 function offerPublic(o) {
-  return { id: o.id, gid: o.gid, cat: o.cat, title: o.title, desc: o.desc, price: o.price, attrs: o.attrs, delivery: o.delivery, stock: o.stock, sold: o.sold, createdAt: o.createdAt, seller: sellerView(o.uid) };
+  return {views:o.views||0,oldPrice:o.oldPrice||0,photos:(o.pics||[]).map((_,n)=>'/api/market/photo?id='+o.id+'&n='+n+'&v='+(o.picVersion||0)), id: o.id, gid: o.gid, cat: o.cat, title: o.title, desc: o.desc, price: o.price, attrs: o.attrs, delivery: o.delivery, stock: o.stock, sold: o.sold, createdAt: o.createdAt, seller: sellerView(o.uid) };
 }
 function offerMine(o) {
   return Object.assign(offerPublic(o), { status: o.status, auto: o.delivery === 'Автовыдача' });
 }
 function summary() {
-  if (offersCache.data && offersCache.n === offersCache.ver) return offersCache.data;
+  if (offersCache.data && offersCache.n === offersCache.ver && Date.now()-(offersCache.at||0)<30000) return offersCache.data;
   const items = {};
   for (const o of mem.offers.values()) {
     if (!liveOffer(o)) continue;
@@ -107,7 +229,7 @@ function summary() {
     it.n[o.cat] = (it.n[o.cat] || 0) + 1;
     if (!it.min || o.price < it.min) it.min = o.price;
   }
-  offersCache.data = { items }; offersCache.n = offersCache.ver;
+  offersCache.at=Date.now();offersCache.data = { items }; offersCache.n = offersCache.ver;
   return offersCache.data;
 }
 function cleanAttrs(a) {
@@ -169,7 +291,7 @@ function summary(o,u){
   const items=o.chat||[], last=items.at(-1), seen=o.seen?.[u.id]||0;
   return {id:o.id,title:o.title,gid:o.gid,offerId:o.offerId,peer,at:last?.at||o.createdAt,
     unread:items.slice(seen).filter(m=>m.from!==u.id).length,
-    preview:last?(last.text||'Фото').slice(0,110):'Начните переписку',
+    preview:last?(last.text||(last.voice?'Голосовое':'Фото')).slice(0,110):'Начните переписку',
     mine:last?.from===u.id, read:(o.seen?.[peer.id]||0)>=items.length};
 }
 function chatView(o,u){
@@ -177,7 +299,7 @@ function chatView(o,u){
     const peer=m.from===o.buyer?o.seller:o.buyer;
     return {mine:m.from===u.id,name:mem.users[m.from]?.name||'Удалён',
       role:m.from===o.buyer?'покупатель':m.from===o.seller?'продавец':'владелец',
-      read:(o.seen?.[peer]||0)>i,text:m.text,at:m.at,
+      voice:media6(o,m,i),reply:m.reply,reacts:Object.values(m.reacts||{}),read:(o.seen?.[peer]||0)>i,text:m.text,at:m.at,
       image:m.image?'/api/orders/photo?id='+encodeURIComponent(o.id)+'&n='+i:null};
   });
 }
@@ -233,7 +355,13 @@ async function route(req, res, url, ctx) {
     return;
   }
 
-  /* --- публичный каталог --- */
+  if(get&&p==='/api/market/community')return communityGet(req,res,url,ctx);
+  if(get&&p==='/api/market/photo'){
+    const item=mem.offers.get(url.searchParams.get('id')),n=Number(url.searchParams.get('n'));
+    const img=item&&Number.isInteger(n)&&(liveOffer(item)||A.userFromReq(req)?.id===item.uid)&&parseAvatar(item.pics?.[n]);
+    if(!img)return fail(res,404,'missing','Нет фото.');
+    return res.writeHead(200,{'Content-Type':img.mime,'Cache-Control':'private,max-age=120','Content-Security-Policy':"sandbox; default-src 'none'"}).end(img.buf)
+  }
   if (p === '/api/market/summary' && get) return send(res, 200, summary());
   if (p === '/api/market/offers' && get) {
     const gid = Number(url.searchParams.get('gid')), cat = String(url.searchParams.get('cat') || '');
@@ -285,6 +413,12 @@ async function route(req, res, url, ctx) {
       .map(o => Object.assign(orderSellerView(o), { seller: sellerView(o.seller), secret: o.secret || '' }));
     return send(res, 200, { disputes: list });
   }
+  if(get&&p==='/api/orders/voice'){
+    const o=mem.orders.get(url.searchParams.get('id')),n=Number(url.searchParams.get('n'));
+    const v=orderRole(o,u)&&Number.isInteger(n)&&o.chat?.[n]?.voice;
+    if(!v)return fail(res,404,'missing','Нет записи.');
+    return res.writeHead(200,{'Content-Type':'audio/webm','Cache-Control':'no-store','Content-Security-Policy':'sandbox'}).end(Buffer.from(v,'base64'));
+  }
   if (p === '/api/orders/photo' && get) {
     const o=mem.orders.get(url.searchParams.get('id'));
     const n=Number(url.searchParams.get('n'));
@@ -296,15 +430,17 @@ async function route(req, res, url, ctx) {
   if (p === '/api/orders/chat' && get) {
     const o=mem.orders.get(url.searchParams.get('id'));
     if(!orderRole(o,u)) return fail(res,404,'not_found','Заказ не найден.');
-    return send(res,200,{...summary(o,u),messages:chatView(o,u)});
+    const t=typing6.get(o.id);
+    return send(res,200,{...summary(o,u),typing:!!t&&t.from!==u.id&&Date.now()-t.at<4200,messages:chatView(o,u)});
   }
 
 
   if (!post) return fail(res, 404, 'not_found', 'Не найдено');
-  const parsed = await readJson(req, ctx, p === '/api/me/avatar' || p === '/api/orders/message' ? 120000 : 20000);
+  const parsed = await readJson(req, ctx, p==='/api/market/community'?270000:p==='/api/orders/message'?210000:p==='/api/me/avatar'?120000:20000);
   if (parsed.bad) return fail(res, parsed.bad, 'bad_request', 'Некорректный запрос');
   const b = parsed.body;
 
+  if(p==='/api/market/community')return communityPost(u,b,res,ctx);
   /* --- аватар --- */
   if (p === '/api/me/avatar') {
     if (ctx.blocked('av:' + u.id, 20, HOUR)) return fail(res, 429, 'too_many', 'Слишком часто. Попробуйте позже.');
@@ -328,6 +464,14 @@ async function route(req, res, url, ctx) {
     const key = 'promo:' + ctx.clientIp(req);
     if (ctx.blocked(key, 5, 10 * MIN) || ctx.blocked('promo:' + u.id, 8, 10 * MIN)) return fail(res, 429, 'too_many', 'Слишком много попыток. Подождите 10 минут.');
     const code = clean(b.code, 100);
+    const cfg=cfg6(),gift=cfg.promos.find(x=>x.key===code.toUpperCase());
+    if(gift){
+      if(!gift.uses.includes(u.id)){
+        if(gift.uses.length>=gift.limit)return fail(res,409,'spent','Лимит исчерпан.');
+        gift.uses.push(u.id);save6(cfg);notify6(u.id,gift.text);await commit()
+      }
+      return send(res,200,{ok:true,user:A.pub(u),message:gift.text})
+    }
     if(code === 'ROMCHIK228'){
       if(!store.healthy()) return dbDown(res);
       const id='romchik-v1', claims=mem.meta.get(id)||[];
@@ -388,6 +532,7 @@ async function route(req, res, url, ctx) {
     ctx.bump('mk:' + u.id, HOUR);
     const attrs = cleanAttrs(b.attrs); attrs.delivery = delivery;
     const o = { id: rid(), uid: u.id, gid, cat, title, desc, price, attrs, delivery, stock, items, sold: 0, status: 'active', createdAt: Date.now() };
+    for(const x of Object.values(mem.users))if(x.follow?.includes(u.id)&&!denied6(u,x))notify6(x.id,u.name+' · '+o.title,'item:'+o.id);
     mem.offers.set(o.id, o); store.mark.doc('offers', o.id); touchOffers();
     await commit();
     return send(res, 200, { ok: true, offer: offerMine(o) });
@@ -401,7 +546,7 @@ async function route(req, res, url, ctx) {
       else if (b.status === 'active' || b.status === 'paused') o.status = b.status;
       else return fail(res, 400, 'bad_request', 'Некорректный запрос');
     } else {
-      if (b.price !== undefined) { const pr = parsePrice(b.price); if (!Number.isFinite(pr) || pr < 100 || pr > 1000000 * 100) return fail(res, 400, 'bad_price', 'Цена: от 1 ₽ до 1 000 000 ₽.'); o.price = pr; }
+      if (b.price !== undefined) { const pr = parsePrice(b.price); if (!Number.isFinite(pr) || pr < 100 || pr > 1000000 * 100) return fail(res, 400, 'bad_price', 'Цена: от 1 ₽ до 1 000 000 ₽.'); if(pr<o.price){o.oldPrice=o.price;for(const x of Object.values(mem.users))if(x.fav?.includes(o.id))notify6(x.id,"Цена снижена до "+rub(pr)+" · "+o.title,"item:"+o.id)}else if(pr>o.price)o.oldPrice=0; o.price = pr; }
       if (b.title !== undefined) { const t = clean(b.title, 120); if (t.length < 5) return fail(res, 400, 'bad_title', 'Название: от 5 символов.'); o.title = t; }
       if (b.desc !== undefined) o.desc = clean(b.desc, 1000, true);
       if (o.delivery === 'Автовыдача' && b.addItems) {
@@ -425,6 +570,8 @@ async function route(req, res, url, ctx) {
     if (o.uid === u.id) return fail(res, 400, 'own', 'Нельзя купить своё объявление.');
     ctx.bump('buy:' + u.id, HOUR);
     const ord = { id: rid(), kind: 'market', buyer: u.id, seller: o.uid, offerId: o.id, gid: o.gid, cat: o.cat, title: o.title, price: o.price, delivery: o.delivery, status: 'paid', createdAt: Date.now() };
+    if(denied6(u,mem.users[o.uid]))return fail(res,403,'blocked','Сделка недоступна.');
+    notify6(o.uid,'Новый заказ · '+o.title,'chat:'+ord.id);
     o.sold += 1;
     if (o.delivery === 'Автовыдача') { ord.secret = o.items.shift(); o.stock = o.items.length; ord.status = 'delivered'; ord.deliveredAt = Date.now(); }
     else o.stock -= 1;
@@ -516,14 +663,20 @@ async function route(req, res, url, ctx) {
     if (!orderRole(o, u)) return fail(res, 404, 'not_found', 'Заказ не найден.');
     if (ctx.blocked('msg:' + u.id, 40, 5 * MIN)) return fail(res, 429, 'too_many', 'Слишком много сообщений. Подождите немного.');
     const text = clean(b.text, 1000, true);
+    if(denied6(mem.users[o.seller],mem.users[o.buyer]))return fail(res,403,'blocked','Переписка ограничена.');
+    const voice=b.voice||null;
+    if(voice&&(typeof voice!=='string'||voice.length>180000||!/^GkXfo[A-Za-z0-9+/=]*$/.test(voice)||b.image||(o.chat||[]).filter(m=>m.voice).length>=5))return fail(res,400,'voice','Нужна запись WebM до 130 КБ. До 5 записей на чат.');
     const image=b.image||null;
     if(image && (typeof image!=='string'||!parseAvatar(image)))return fail(res,400,'image','Нужно изображение JPEG, PNG или WebP до 60 КБ после сжатия.');
     if(image && (o.chat||[]).filter(m=>m.image).length>=6)return fail(res,400,'limit','В этом чате уже есть 6 фото.');
-    if(!text&&!image)return fail(res,400,'empty','Введите текст или добавьте фото.');
+    if(!text&&!image&&!voice)return fail(res,400,'empty','Введите текст или добавьте фото.');
     o.chat = o.chat || [];
     if (o.chat.length >= MAX_CHAT) return fail(res, 400, 'chat_full', 'В чате заказа не больше ' + MAX_CHAT + ' сообщений.');
     ctx.bump('msg:' + u.id, 5 * MIN);
-    o.chat.push({ from: u.id, text, image, at: Date.now() });
+    const reply=Number.isInteger(b.reply)&&o.chat[b.reply]?b.reply:null;
+    o.chat.push({ from: u.id, text, image,voice,reply,at: Date.now() });
+    typing6.delete(o.id);
+    for(const uid of [o.buyer,o.seller])if(uid!==u.id)notify6(uid,'Сообщение от '+u.name+' · '+o.title,'chat:'+o.id);
     store.mark.doc('orders', o.id); await commit();
     return send(res, 200, { ok: true, messages: chatView(o, u) });
   }
@@ -537,6 +690,8 @@ async function route(req, res, url, ctx) {
     if (o.review) return fail(res, 400, 'exists', 'Отзыв уже оставлен.');
     const rating = Number(b.rating);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) return fail(res, 400, 'bad_rating', 'Поставьте оценку от 1 до 5.');
+    if(o.seller===u.id)return fail(res,403,'own','Нельзя оценивать себя.');
+    notify6(o.seller,'Новый отзыв · '+rating+' ★ · '+o.title,'user:'+o.seller);
     o.review = { rating, text: clean(b.text, 500, true), at: Date.now() };
     const seller = mem.users[o.seller];
     if (seller) { seller.rsum = (seller.rsum || 0) + rating; seller.rcount = (seller.rcount || 0) + 1; store.mark.user(seller.id); }

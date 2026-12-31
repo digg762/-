@@ -174,7 +174,7 @@ f.addEventListener('submit',function(e){
   err.className='err'; b.disabled=true; b.textContent='Проверяем…';
   fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:p.value})})
     .then(function(r){
-      if(r.ok){ location.replace('/'); return; }
+      if(r.ok){ location.reload(); return; }
       err.className='err on'; f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
       p.value=''; p.focus();
       if(r.status===429) err.textContent='Слишком много попыток. Подождите 10 минут.';
@@ -320,7 +320,7 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
 function teaserPage() {
   const date = 'Открываемся ' + new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(OPEN_AT) + ' по Москве';
   const body = TEASER_BODY.replace('__DATE__', () => date).replace('__OPEN_AT__', OPEN_AT).replace('__NOW__', Date.now());
-  return '<!doctype html><html lang="ru"><head><link rel="icon" href="/lg.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
+  return '<!doctype html><html lang="ru"><head><link rel="icon" href="/lg.svg" type="image/svg+xml"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title><link rel="manifest" href="/manifest.webmanifest"><style>@media(prefers-reduced-motion:no-preference){body:after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#fff9 1px,transparent 2px) 0 0/177px 159px,radial-gradient(circle,#e5ebff77 2px,transparent 3px) 0 0/287px 253px;animation:drift 20s linear infinite}@keyframes drift{to{background-position:177px 636px,0 759px}}}</style>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
 }
 
 function lookup(id) {
@@ -379,6 +379,10 @@ const server = http.createServer(async (req, res) => {
   if(['/lg.svg','/favicon.ico'].includes(url.pathname)){
     res.writeHead(200,{'Content-Type':'image/svg+xml','Cache-Control':'public,max-age=3600'});
     return res.end(iconLG);
+  }
+  if(['/manifest.webmanifest','/sw.js','/icon192.png','/icon512.png'].includes(url.pathname)){
+    const type=url.pathname.endsWith('.png')?'image/png':url.pathname.endsWith('.js')?'application/javascript':'application/manifest+json';
+    return fs.readFile(path.join(PUBLIC,url.pathname.slice(1)),(err,data)=>res.writeHead(err?404:200,{'Content-Type':type}).end(data))
   }
   if (url.pathname === '/logo.png') {
     fs.readFile(path.join(PUBLIC, 'logo.png'), (err, buf) => {
@@ -440,6 +444,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if(auth.core.mem.meta.get('community')?.maintenance&&!auth.core.userFromReq(req)?.owner&&!url.pathname.startsWith('/api/auth/')&&url.pathname!=='/api/login'){
+    if(url.pathname.startsWith('/api/'))return res.writeHead(503,{'Content-Type':'application/json'}).end(JSON.stringify({message:'Технический перерыв'}));
+    if(url.pathname!=='/owner')return res.writeHead(503,{'Content-Type':'text/html;charset=utf-8'}).end('<meta name="viewport" content="width=device-width"><body style="background:#131128;color:white;display:grid;place-items:center;font:20px system-ui"><div><img width="66" src="/lg.svg"><h1>Lutrix Game</h1>Технический перерыв</div>');
+  }
   if (/^\/api\/(market|orders|wallet|me|shop|avatar)(\/|$)/.test(url.pathname)) {
     try { await market.handle(req, res, url, { clientIp, readBody, blocked, bump, clear: clearBucket, totalItems, shop }); }
     catch (e) {
@@ -486,6 +494,7 @@ const server = http.createServer(async (req, res) => {
   let rel;
   try { rel = decodeURIComponent(url.pathname); } catch { res.writeHead(400).end('bad request'); return; }
   if (rel.includes('\0')) return res.writeHead(400).end();
+  if(rel==='/owner'||/^\/@[a-zA-Z0-9_]{3,30}$/.test(rel))rel='/index.html';
   if (rel.endsWith('/')) rel += 'index.html';
   const file = path.normalize(path.join(PUBLIC, rel));
   if (!file.startsWith(PUBLIC + path.sep)) { res.writeHead(404).end('not found'); return; }

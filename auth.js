@@ -81,9 +81,11 @@ function userFromReq(req) {
   const h = sha(t), s = mem.sessions.get(h);
   if (!s || s.exp < Date.now()) { if (s) { mem.sessions.delete(h); store.touchSession(h).catch(quiet); } return null; }
   const u = mem.users[s.uid];
-  return u && u.verified ? u : null;
+  if (u?.verified && !(u.until>Date.now())) { u.lastActive=Date.now(); return u; } return null;
 }
 async function startSession(req, res, u) {
+  u.logins=[{at:Date.now(),device:String(req.headers['user-agent']||'').slice(0,160)},...u.logins||[]].slice(0,12);
+  await store.touchUser(u.id);
   const token = crypto.randomBytes(32).toString('hex'), h = sha(token);
   mem.sessions.set(h, { uid: u.id, exp: Date.now() + SESSION_TTL });
   // если база не отвечает, вход всё равно работает: сессия лежит в памяти и допишется в базу сама
@@ -122,6 +124,7 @@ async function checkPassword(pw, stored) {
 }
 // два вида кодов: 'code' (подтверждение почты) и 'reset' (смена пароля); хранятся отдельно
 const KINDS = {
+  login6:{slot:'loginCode',sends:'loginSends',salt:'login:'},
   code:  { slot: 'code',  sends: 'sends',  salt: '' },
   reset: { slot: 'reset', sends: 'rsends', salt: 'reset:' }
 };
@@ -133,6 +136,7 @@ function codeMatches(u, kind, code) {
 
 /* ===== письма ===== */
 const MAILS = {
+  login6:{subject:'Вход в Lutrix Game',title:'Код для входа:',tail:'Не передавайте код другим людям.',dev:'Вход'},
   code: {
     subject: 'Код подтверждения Lutrix Game', title: 'Ваш код подтверждения:',
     tail: 'Если вы не регистрировались на Lutrix Game, просто проигнорируйте это письмо.',
@@ -242,7 +246,7 @@ async function handle(req, res, url, ctx) {
 async function route(req, res, url, ctx) {
   const name_ = url.pathname.slice('/api/auth/'.length);
   const ip = ctx.clientIp(req);
-  if (name_ !== 'me' && !ROUTES.includes(name_)) return fail(res, 404, 'not_found', 'Не найдено');
+  if (name_ !== 'me' && name_!=='otp' && !ROUTES.includes(name_)) return fail(res, 404, 'not_found', 'Не найдено');
   if (!ready) return fail(res, 503, 'db_down', 'Сервис запускается, попробуйте через несколько секунд.');
 
   if (name_ === 'me') {
@@ -267,6 +271,16 @@ async function route(req, res, url, ctx) {
   if (parsed.bad) return fail(res, parsed.bad, 'bad_request', 'Некорректный запрос');
   const b = parsed.body;
   const email = normEmail(b.email);
+
+  if(name_==='otp'){
+    const account=userFromReq(req);
+    if(!account||!MAIL_LIVE||ctx.blocked('otp:'+account.id,6,HOUR))return fail(res,403,'access','Подтверждение недоступно.');
+    ctx.bump('otp:'+account.id,HOUR);
+    if(!await checkPassword(String(b.password||'').slice(0,128),account.hash))return fail(res,403,'wrong','Неверный пароль.');
+    account.otp=!!b.enable;account.loginCode=null;await store.touchUser(account.id);
+    return send(res,200,{ok:true});
+  }
+  if(byEmail.get(email)?.until>Date.now()&&['login','reset','verify'].includes(name_))return fail(res,403,'blocked','Доступ ограничен.');
 
   if (name_ === 'register') {
     if (ctx.blocked('reg:' + ip, 10, HOUR)) return fail(res, 429, 'too_many', 'Слишком много попыток регистрации. Попробуйте позже.');
@@ -326,6 +340,20 @@ async function route(req, res, url, ctx) {
     if (u) ok = await checkPassword(password, u.hash);
     else await scrypt(password, DUMMY_SALT, 64); // одинаковое время ответа для неизвестной почты
     if (!ok) { ctx.bump(k1, 10 * MIN); ctx.bump(k2, 10 * MIN); return fail(res, 401, 'bad_login', 'Неверная почта или пароль.'); }
+    if(u.otp && u.verified){
+      if(!b.second){
+        const c=canSend(u,'login6');
+        if(!c.ok)return fail(res,429,'wait','Повторите вход позже. '+waitText(c.wait));
+        try{await issueCode(u,'login6')}catch(e){return mailFail(res,e)}
+        return send(res,200,{step:'second'});
+      }
+      const code=String(b.second)
+      if(!u.loginCode||u.loginCode.exp<Date.now()||u.loginCode.tries>=MAX_CODE_TRIES||!/^\d{6}$/.test(code)||!codeMatches(u,'login6',code)){
+        if(u.loginCode){u.loginCode.tries++;await store.touchUser(u.id)}
+        return fail(res,403,'wrong','Неверный или устаревший код.');
+      }
+      u.loginCode=null;await store.touchUser(u.id)
+    }
     ctx.clear(k2);
     if (!u.verified) {
       const c = canSend(u, 'code');
@@ -363,6 +391,7 @@ async function route(req, res, url, ctx) {
     u.reset = null; // код одноразовый, второй такой же запрос уже не пройдёт
     u.hash = await hashPassword(password);
     u.passwordChangedAt = Date.now();
+    u.loginCode=null;
     await dropSessions(u.id);               // все старые входы на других устройствах закрываются
     await store.touchUser(u.id);
     await startSession(req, res, u);
