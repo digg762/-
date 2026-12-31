@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+<link rel="icon" href="/lg.svg" type="image/svg+xml">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
@@ -327,6 +328,57 @@ h1,h2,h3{margin:0;text-wrap:balance}
 .pw{position:relative;display:block}
 .pw input{width:100%;padding-right:84px}
 .pw button{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px}
+</style>
+<style>.mailbox{max-width:860px;margin:auto}
+#inbox{min-height:0;padding:10px;border-radius:22px}
+#inbox .thread{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;color:var(--fg);border:0;border-radius:16px;cursor:pointer;font:inherit;padding:14px}
+.thread+.thread{margin-top:4px}
+.thread .face{width:50px;height:50px;font-size:19px}
+.snippet{min-width:0}
+.snippet>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snippet strong{font-size:16px;margin:0 0 2px}
+.snippet>span{font-size:12px;color:var(--muted)}
+.snippet .preview{margin-top:6px;border-radius:12px;background:var(--surface-2);color:var(--fg);padding:8px 13px;font-size:14px}
+.thread:hover .preview{background:var(--surface-3)}
+.when{display:grid;justify-items:end;font-size:12px;color:var(--muted);gap:10px}
+.when b{background:#7956eb;color:white;min-width:22px;padding:4px 7px;text-align:center;border-radius:20px}
+.ticks{font-weight:bold;font-size:14px;color:var(--muted);letter-spacing:-3px;margin:0 4px}
+.ticks.seen{color:var(--blue)}
+.modal.wide:has(#chat-box){width:min(720px,96vw);height:min(86dvh,860px);gap:10px;padding:18px}
+#topic{display:flex;align-items:center;gap:12px;padding:0 4px 4px;font-size:14px;overflow-wrap:anywhere}
+#topic>div{min-width:0}
+#topic>div>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#topic small{color:var(--muted);font-size:11px}
+#chat-box{background:radial-gradient(ellipse at top left,#835bf51a,transparent 65%),var(--surface-2);border:0;border-radius:18px;padding:16px;overscroll-behavior:contain}
+#chat-box .msg{max-width:82%;padding:10px 15px;border-radius:18px 18px 18px 5px;background:var(--surface);white-space:normal;overflow-wrap:anywhere}
+#chat-box .msg.mine{border-radius:18px 18px 5px 18px;background:color-mix(in srgb,#8556ff 22%,var(--surface))}
+.msg>span{white-space:pre-wrap}
+.msg>b{display:block;font-size:12px;color:var(--blue)}
+.msg small{text-align:right;margin-top:3px}
+.msg img{display:block;width:min(310px,100%);max-height:34dvh;object-fit:contain;border-radius:10px;margin-bottom:6px}
+.compose{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:26px;padding:5px;background:var(--surface-2)}
+.compose:focus-within{border-color:#8764f8}
+#ch-text{min-width:0;flex:1;background:transparent;resize:none;line-height:22px;padding:6px 2px;min-height:34px;border:0;outline:none;box-shadow:none;color:var(--fg);font-size:16px}
+.compose button{border:0;display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;font-size:28px;background:transparent;color:var(--fg)}
+.compose .plane{color:white;background:linear-gradient(135deg,#549eff,#7945e9)}
+.compose button:hover{filter:brightness(1.18)}
+.compose button:disabled{opacity:.5}
+#pic-preview{color:var(--fg);border:0;background:var(--surface-2);padding:6px;border-radius:10px;margin-bottom:8px}
+#pic-preview img{height:44px;vertical-align:middle;border-radius:7px}
+.press{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.press a{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:22px;overflow:hidden;text-decoration:none;background:var(--surface);color:var(--fg)}
+.coverNews{position:relative;display:grid;place-items:center;aspect-ratio:2.15;background:radial-gradient(circle at 75% 90%,#885ada,transparent 60%),linear-gradient(130deg,#171239,#2057a0);color:white;font:700 23px var(--f-display);overflow:hidden}
+.coverNews img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.press article{padding:clamp(16px,2vw,26px);display:flex;flex-direction:column;flex:1;gap:11px;line-height:1.55;color:var(--muted)}
+.press h3{margin:0;color:var(--fg);font:700 clamp(18px,1.6vw,24px)/1.3 var(--f-display)}
+.press b{margin-top:auto;color:var(--blue);font-size:14px}
+@media(prefers-reduced-motion:no-preference){.press a{animation:riseIn .4s backwards}.press a+ a{animation-delay:.1s}.coverNews img{transition:transform .35s}.press a:hover img{transform:scale(1.035)}}
+.shopClosed{overflow:hidden}
+.shopClosed .search,.shopClosed #foot,.shopClosed [data-act="cart"]{display:none}
+.closedShop{height:max(0px,calc(100dvh - 200px));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;background:radial-gradient(ellipse at center,#8457ed20,transparent 68%)}
+.closedShop p{font-size:clamp(18px,3vw,26px);margin:0;color:var(--muted)}
+@media(max-width:680px){.press{grid-template-columns:1fr;gap:14px}.coverNews{aspect-ratio:1.8}.modal.wide:has(#chat-box){height:92dvh;width:100%;padding:10px}#inbox{padding:4px}#inbox .thread{padding:10px 6px;gap:8px}.thread .face{width:39px;height:39px}.when{font-size:10px;max-width:60px}.snippet .preview{font-size:13px}#chat-box{padding:10px}}
+@media(max-height:460px){.closedShop img{display:none}.closedShop{height:calc(100dvh - 155px);gap:5px}}
 </style>
 </head>
 <body>
@@ -1143,6 +1195,8 @@ function renderHeader() {
     .map(([t, l, i]) => `<button data-go="${t}" ${cur === t ? 'aria-current="page"' : ''}>${i}<span>${l}</span></button>`).join('');
 }
 function render() {
+  clearInterval(inboxTimer);
+  document.body.classList.toggle('shopClosed',R.route==='shop');
   renderHeader();
   const v = { chats: viewChats, market: viewMarket, game: viewGame, shop: viewShop, profile: viewProfile, settings: viewSettings }[R.route];
   v();
@@ -1191,29 +1245,41 @@ function suggest(q) {
 }
 
 /* ===== Главная маркетплейса ===== */
-function newsFeed(app,live) {
-  const items = app ? [
-    ['Каталог','Приложения получили свою ленту',(GAMES.length-GAME_COUNT)+' приложений в каталоге. Выберите категорию выше, чтобы сузить поиск.'],
-    ['Переписка','Заказы в одной вкладке','Обсудить подписку с продавцом теперь можно в разделе «Чаты».']
-  ] : [
-    ['Каталог','Игровая лента открыта',GAME_COUNT+' игр в каталоге. Добавьте любимые в избранное, чтобы быстрее находить предложения.'],
-    ['Обновление','Чаты по сделкам','Переписки по покупке и продаже теперь собраны в разделе «Чаты».']
-  ];
-  if(live.length) items.unshift(['В продаже',live[0].name, 'Активных предложений: '+totalOffers(live[0]),'g-'+live[0].id]);
-  return '<div class="sec-head"><h2>Новости '+(app?'приложений':'игр')+'</h2></div><div class="bulletins">'+items.map(([label,title,body,to],i)=>{
-    const content='<small>'+label+'</small><strong>'+esc(title)+'</strong><span>'+esc(body)+'</span>';
-    return to||i===items.length-1 ? '<button data-go="'+(to||'chats')+'">'+content+' ↗</button>' : '<article>'+content+'</article>';
-  }).join('')+'</div>';
+const press={
+ app:[
+ ['Telegram','31 марта 2026','Редактор сообщений с ИИ появился в Telegram','Исправить ошибки, сменить тон или перевести текст можно прямо в строке ввода, до отправки сообщения.','https://telegram.org/blog/ai-editor-mighty-polls-and-more','https://telegram.org/file/400780400931/3/L6HFfelQm5E.394826.jpg/c82f3df5fb2bdde5f3'],
+ ['OpenAI','5 марта 2026','В ChatGPT вышла GPT-5.4 Thinking','Модель может показать план перед началом сложной задачи. Пользователь успеет уточнить цель, пока ответ ещё готовится.','https://openai.com/index/introducing-gpt-5-4/','https://images.ctfassets.net/kftzwdyauwt9/261kYlzPT8cBKoynLi35ct/14e3cae5d20ab9349af93f6b034c2947/5.4_Thinking_Hero___SEO.png?w=800&h=450&fit=fill&fm=webp']
+ ],
+ game:[
+ ['Team Cherry','4 сентября 2025','Hollow Knight: Silksong вышла на ПК','В центре истории — Хорнет. На пути к вершине незнакомого королевства ей предстоит освоить новые приёмы боя и создавать инструменты.','https://store.steampowered.com/app/1030300/Hollow_Knight_Silksong/','https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1030300/0af0738a69eb4d07967944805033efc5b38f8595/capsule_616x353.jpg?t=1797001238'],
+ ['Sandfall Interactive','24 апреля 2025','Состоялся релиз Clair Obscur: Expedition 33','Отряд отправляется на поиски Художницы. В пошаговых боях можно уклоняться от ударов и парировать их в реальном времени.','https://store.steampowered.com/app/1903340/Clair_Obscur_Expedition_33/','https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1903340/eccd7fa054e32bed3213fb92f6089bebd9978215/capsule_616x353.jpg?t=1797521634']
+ ]
+};
+function newsFeed(app){
+ return '<div class="sec-head"><h2>Новости '+(app?'приложений':'игр')+'</h2></div><div class="press">'+press[app?'app':'game'].map(([source,date,title,body,url,img])=>
+ '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer"><div class="coverNews"><span>'+esc(source)+'</span><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(img)+'" alt="" onerror="this.remove()"></div><article><small>'+esc(date)+' · '+esc(source)+'</small><h3>'+esc(title)+'</h3><div>'+esc(body)+'</div><b>Читать у источника ↗</b></article></a>').join('')+'</div>';
 }
-async function viewChats(){
-  view().innerHTML='<h1>Чаты</h1><section id="inbox" class="card">Загружаем переписки…</section>';
-  const list=$('#inbox');
-  if(!ME){list.innerHTML='Войдите, чтобы увидеть свои переписки. <button class="btn primary" data-act="auth">Войти</button>';return;}
-  try{
-    const r=await call('/api/me/chats');
-    if(!r.ok) throw Error();
-    list.innerHTML=r.data.chats.map(o=>'<button class="thread" data-ochat="'+esc(o.id)+'"><span><small>'+(o.buy?'Покупка':'Продажа')+' · '+esc(fdate(o.at))+'</small><strong>'+esc(o.title)+'</strong></span> →</button>').join('')||'Здесь появятся чаты по вашим покупкам и продажам.';
-  }catch{list.innerHTML='Не удалось загрузить список. <button class="btn" data-go="chats">Повторить</button>';}
+let inboxTimer;
+const ticks=m=>m.mine?'<span class="ticks '+(m.read?'seen':'')+'" title="'+(m.read?'Прочитано':'Отправлено, ещё не прочитано')+'" aria-label="'+(m.read?'Прочитано':'Отправлено')+'">'+(m.read?'✓✓':'✓')+'</span>':'';
+async function updateInbox(){
+ const list=$('#inbox');
+ if(!list||!ME||document.hidden||chatId||list.dataset.busy)return;
+ list.dataset.busy='1';
+ try{
+   const r=await call('/api/me/chats');
+   if(!r.ok||list!==$('#inbox')||chatId)throw Error();
+   const data=JSON.stringify(r.data.chats);
+   if(list.dataset.last===data)return;
+   list.dataset.last=data;
+   list.innerHTML=r.data.chats.map(o=>'<button class="thread" data-ochat="'+esc(o.id)+'">'+avatar(o.peer,'face')+
+    '<span class="snippet"><strong>'+esc(o.peer.name)+'</strong><span>'+esc(o.title)+'</span><span class="preview">'+(o.mine?'Вы: ':'')+esc(o.preview)+'</span></span><span class="when">'+esc(fdate(o.at))+
+    (o.unread?'<b aria-label="Новых сообщений: '+o.unread+'">'+o.unread+'</b>':ticks(o))+'</span></button>').join('')||'<p class="muted">Здесь появятся чаты по вашим покупкам и продажам.</p>';
+ }catch{if(!list.dataset.last) list.textContent='Не удалось обновить переписки. Повторяем…';}
+ finally{delete list.dataset.busy;}
+}
+function viewChats(){
+ view().innerHTML='<div class="mailbox"><h1>Чаты</h1><section id="inbox" class="card">'+(ME?'Загружаем переписки…':'Войдите, чтобы увидеть свои переписки. <button class="btn primary" data-act="auth">Войти</button>')+'</section></div>';
+ if(ME){updateInbox();inboxTimer=setInterval(updateInbox,6000);}
 }
 
 function viewMarket() {
@@ -1343,7 +1409,7 @@ function renderOffers() {
 
 /* ===== Окна ===== */
 function openLayer(html, cls) { stopChat(); $('#layer').innerHTML = html; document.body.style.overflow = 'hidden'; }
-function closeLayer() { stopChat(); $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
+function closeLayer() { const refresh=!!chatId && R.route==='chats';stopChat();if(refresh)updateInbox(); $('#layer').innerHTML = ''; document.body.style.overflow = ''; }
 let toastT;
 function toast(msg) { const r = $('#toast-root'); r.innerHTML = `<div class="toast">${esc(msg)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => { r.innerHTML = ''; }, 2600); }
 function buyModal(id) {
@@ -1394,28 +1460,8 @@ function posterBtn(x) {
   return `<button class="poster" data-shop="${x.id}" title="${esc(x.name)}"><span class="art" style="background:${artBg(x.name)}">${esc(mono(x.name))}${coverImg(coverByName(x.name))}${x.disc ? `<span class="disc num">−${x.disc}%</span>` : ''}</span>
     <span class="nm">${esc(x.name)}</span><span class="sub">${x.genre} · ${x.year}</span><span class="pr num">${priceHtml(x)}</span></button>`;
 }
-function viewShop() {
-  const feat = ['Clair Obscur: Expedition 33', 'Elden Ring: Nightreign', 'Hollow Knight: Silksong'].map(n => SHOP.find(x => x.name === n));
-  view().innerHTML = `
-    <div style="position:relative">
-    <div style="filter:saturate(.7) brightness(.72);pointer-events:none;user-select:none">
-    <div class="hero-line"><div><h1>Магазин игр</h1><p class="muted" style="margin:6px 0 0;max-width:56ch">Игры и ключи от самой площадки Lutrix Game. Этот раздел отделён от маркетплейса продавцов.</p></div></div>
-    <div class="shop-hero" style="margin-top:20px">${feat.map(x => `<button class="feat" data-shop="${x.id}" style="background:${coverByName(x.name) ? `url(\'${esc(coverByName(x.name))}\') center/cover, ` : ''}${artBg(x.name)}"><span class="mono">${esc(mono(x.name))}</span><span class="pill num">${x.disc ? '−' + x.disc + '% · ' : ''}${money(shopPrice(x))}</span><h3>${esc(x.name)}</h3><span style="opacity:.85;font-size:14px">${x.genre} · ${x.year}</span></button>`).join('')}</div>
-    <div class="sec-head"><h2>Каталог <span class="muted num" id="shop-count" style="font-size:14px;font-family:var(--f-body)"></span></h2></div>
-    <div class="shop-layout"><aside class="fpanel" id="fpanel" data-open="${R.fopen}"></aside>
-    <section style="min-width:0"><div class="toolbar"><button class="btn f-toggle" data-act="ftoggle">${ICON.filter.replace('<svg', '<svg width="17" height="17"')} Фильтры</button>
-      <select id="ssort" aria-label="Сортировка" style="width:auto;margin-left:auto"><option value="pop">Популярные</option><option value="sale">Самые большие скидки</option><option value="new">Сначала новые</option><option value="asc">Сначала дешёвые</option><option value="desc">Сначала дорогие</option></select></div>
-      <div class="poster-grid" id="shop-grid"></div></section></div>
-    </div>
-    <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;z-index:5;background:rgba(8,8,16,.55);backdrop-filter:blur(2px);border-radius:16px">
-      <div style="background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:28px 24px;max-width:420px;text-align:center;box-shadow:var(--shadow)">
-        <div style="font-family:var(--f-display);font-size:22px;font-weight:700;margin-bottom:10px">Пока не работает</div>
-        <p class="muted" style="margin:0;font-size:15px;line-height:1.5">Раздел официальных продаж временно отключён. Загляните позже — или покупайте у продавцов в маркетплейсе.</p>
-        <button class="btn primary" data-go="market" style="margin-top:18px">К маркетплейсу</button>
-      </div>
-    </div>
-    </div>`;
-  $('#ssort').value = R.shopSort; renderShopFilters(); renderShopGrid();
+function viewShop(){
+  view().innerHTML='<section class="closedShop"><img src="/lg.svg" width="70" height="70" alt=""><h1>Магазин игр</h1><p>Временно недоступно</p><button class="btn primary" data-go="market">На маркетплейс</button></section>';
 }
 function renderShopFilters() {
   $('#fpanel').innerHTML = `<h3>Фильтры</h3>
@@ -1569,39 +1615,104 @@ async function reviewsModal(sellerId) {
       r.data.reviews.map(v => `<div class="ord"><div><span class="stars">${starStr(v.rating)}</span> <b>${esc(v.buyer)}</b></div>${v.text ? `<div style="overflow-wrap:anywhere;white-space:pre-line">${esc(v.text)}</div>` : ''}<div class="muted" style="font-size:12px">${fdate(v.at)} · ${esc(v.title)}</div></div>`).join(''));
   } catch (e) { toast('Нет связи с сервером.'); }
 }
-let chatTimer = null, chatId = '';
-function stopChat() { if (chatTimer) clearInterval(chatTimer); chatTimer = null; chatId = ''; }
-function paintChat(list) {
-  const box = $('#chat-box'); if (!box) return;
-  const bottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40, key = String(list.length);
-  if (box.dataset.n === key) return;
-  box.dataset.n = key;
-  box.innerHTML = list.length ? list.map(m => `<div class="msg ${m.mine ? 'mine' : ''}"><small>${esc(m.name)} · ${m.role} · ${fdate(m.at)}</small>${esc(m.text)}</div>`).join('') : '<div class="muted">Сообщений пока нет.</div>';
-  if (bottom) box.scrollTop = box.scrollHeight;
+let chatTimer=null,chatId='',talk=null;
+function stopChat(){
+ clearInterval(chatTimer);chatTimer=null;chatId='';talk=null;
 }
-async function loadChat() {
-  const id = chatId; if (!id || document.hidden) return;
-  try { const r = await call('/api/orders/chat?id=' + encodeURIComponent(id)); if (r.ok && id === chatId) paintChat(r.data.messages); } catch (e) {}
+function paintChat(list){
+ const box=$('#chat-box');if(!box)return;
+ const key=JSON.stringify(list);
+ if(box.dataset.n===key)return;
+ const bottom=!box.dataset.n||box.scrollHeight-box.scrollTop-box.clientHeight<60;
+ box.dataset.n=key;
+ box.innerHTML=list.map(m=>'<div class="msg '+(m.mine?'mine':'')+'">'+
+ (!m.mine?'<b>'+esc(m.name)+'</b>':'')+
+ (m.image?'<a href="'+esc(m.image)+'" target="_blank" rel="noopener"><img src="'+esc(m.image)+'" alt="Фото в чате"></a>':'')+
+ '<span>'+esc(m.text)+'</span><small>'+esc(fdate(m.at))+' '+ticks(m)+'</small></div>').join('')||'<p class="muted">Начните разговор по этому заказу.</p>';
+ if(bottom){
+   box.scrollTop=box.scrollHeight;
+   box.querySelectorAll('img').forEach(img=>img.onload=()=>{if(!box.dataset.up)box.scrollTop=box.scrollHeight;});
+ }
 }
-function chatModal(id) {
-  modalShell('Чат по заказу', `<div class="chat" id="chat-box"><div class="muted">Загружаем…</div></div>
-    <form class="form" id="chatform" novalidate><textarea id="ch-text" maxlength="1000" placeholder="Сообщение" style="min-height:60px"></textarea>
-    <div class="auth-err" id="ch-err" hidden></div><button class="btn primary" type="submit">Отправить</button></form>`);
-  chatId = id; loadChat(); chatTimer = setInterval(loadChat, 4000);
+async function markSeen(t){
+ if(t!==talk||t.reading||!t.count||t.seen>=t.count||document.hidden||!document.hasFocus())return;
+ const box=$('#chat-box');if(!box||box.scrollHeight-box.clientHeight-box.scrollTop>60)return;
+ const count=t.count;t.reading=true;
+ try{const r=await call('/api/orders/read',{id:t.id,count});if(r.ok)t.seen=count;}catch{}finally{t.reading=false;}
 }
-let chatBusy = false;
-async function sendChat() {
-  const ta = $('#ch-text'), err = $('#ch-err'), id = chatId, text = ta.value.trim();
-  if (!text || chatBusy) return;
-  chatBusy = true; err.hidden = true;
-  try {
-    const r = await call('/api/orders/message', { id, text });
-    if(id!==chatId){chatBusy=false;return;}
-    if (r.ok) { ta.value = ''; paintChat(r.data.messages); const box = $('#chat-box'); if (box) box.scrollTop = box.scrollHeight; MY.loaded = false; }
-    else { err.textContent = r.data.message || 'Не отправилось.'; err.hidden = false; }
-  } catch (e) { err.textContent = 'Нет связи с сервером.'; err.hidden = false; }
-  chatBusy = false;
+async function loadChat(){
+ const t=talk;if(!t||document.hidden||t.loading||t.busy)return;
+ t.loading=true;const generation=t.version;
+ try{
+  const r=await call('/api/orders/chat?id='+encodeURIComponent(t.id));
+  if(t!==talk||t.busy||generation!==t.version)return;
+  if(!r.ok)throw Error();
+  const o=r.data;
+  if(!t.header){
+    $('#topic').innerHTML=avatar(o.peer,'face')+'<div><strong>'+esc(o.peer.name)+'</strong><div>'+esc(o.title)+'</div><small>Заказ № '+esc(o.id)+'</small></div>';
+    t.header=true;
+  }
+  $('#offline-chat').hidden=true;
+  paintChat(o.messages);t.count=o.messages.length;markSeen(t);
+ }catch{if(t===talk)$('#offline-chat').hidden=false;}
+ finally{t.loading=false;}
 }
+async function compressPhoto(file){
+ if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10485760)throw Error('Выберите JPG, PNG или WebP до 10 МБ.');
+ const img=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
+  for(const size of [1280,960,720,540,360]){
+   const k=Math.min(1,size/Math.max(img.width,img.height));
+   canvas.width=Math.max(1,Math.round(img.width*k));canvas.height=Math.max(1,Math.round(img.height*k));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   for(const q of [.85,.65,.45]){
+    const data=canvas.toDataURL('image/jpeg',q);if(data.length<81800)return data;
+   }
+  }
+  throw Error('Не удалось сжать фото.');
+ }finally{img.close();}
+}
+function chatModal(id){
+ modalShell('Чат',`<header id="topic">Загружаем объявление…</header>
+ <small id="offline-chat" hidden>Не удалось загрузить чат. Повторяем…</small>
+ <div class="chat" id="chat-box" role="log"></div>
+ <form id="chatform">
+ <div class="auth-err" id="ch-err" hidden></div>
+ <button type="button" id="pic-preview" hidden aria-label="Убрать фото"></button>
+ <div class="compose"><input hidden type="file" id="pick-photo" accept="image/jpeg,image/png,image/webp">
+ <button type="button" id="plus-chat" aria-label="Добавить фото" title="Добавить фото">+</button>
+ <textarea id="ch-text" rows="1" maxlength="1000" placeholder="Сообщение" aria-label="Сообщение"></textarea>
+ <button type="submit" class="plane" aria-label="Отправить" title="Отправить"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M2 10.6 21 3q1.2-.5.9 1L18 21q-.3 1-1.3.4l-6-4.8 7.5-9.4L8 15 2 12q-1.2-.7 0-1.4Z"/></svg></button></div></form>`);
+ chatId=id;const t=talk={id,version:0,seen:0},input=$('#pick-photo'),preview=$('#pic-preview'),ta=$('#ch-text');
+ $('#plus-chat').onclick=()=>{if(!t.busy&&!t.processing)input.click()};
+ preview.onclick=()=>{if(!t.busy){t.image=null;preview.hidden=true;preview.innerHTML='';}};
+ input.onchange=async()=>{
+  const f=input.files[0];if(!f)return;input.value='';t.processing=true;
+  const err=$('#ch-err');err.hidden=true;
+  try{t.image=await compressPhoto(f);preview.innerHTML='<img alt="Предпросмотр" src="'+t.image+'"> Убрать ×';preview.hidden=false;}
+  catch(e){err.hidden=false;err.textContent=e.message;}finally{t.processing=false;}
+ };
+ ta.oninput=()=>{ta.style.height='auto';ta.style.height=Math.min(105,ta.scrollHeight)+'px'};
+ ta.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();sendChat();}};
+ $('#chat-box').onscroll=function(){this.dataset.up=this.scrollHeight-this.scrollTop-this.clientHeight>60?'1':'';markSeen(t)};
+ loadChat();chatTimer=setInterval(loadChat,4000);
+}
+async function sendChat(){
+ const t=talk;if(!t||t.busy||t.processing)return;
+ const ta=$('#ch-text'),err=$('#ch-err'),text=ta.value.trim(),btn=$('#chatform .plane');
+ if(!text&&!t.image)return;
+ t.busy=true;t.version++;btn.disabled=true;ta.readOnly=true;err.hidden=true;
+ try{
+  const r=await call('/api/orders/message',{id:t.id,text,image:t.image});
+  if(t!==talk)return;
+  if(!r.ok)throw Error(r.data.message||'Не удалось отправить.');
+  ta.value='';ta.style.height='auto';t.image=null;$('#pic-preview').hidden=true;$('#pic-preview').innerHTML='';
+  paintChat(r.data.messages);const box=$('#chat-box');box.scrollTop=box.scrollHeight;t.count=r.data.messages.length;markSeen(t);MY.loaded=false;
+ }catch(e){err.textContent=e.message||'Ошибка связи';err.hidden=false;}
+ finally{t.busy=false;btn.disabled=false;ta.readOnly=false;}
+}
+
 function offerRow(o) {
   const g = GAMES[o.gid], st = o.status === 'active' ? (o.stock > 0 ? ['В продаже', ''] : ['Нет в наличии', 'wait']) : ['Скрыто', 'wait'];
   return `<div class="ord"><div class="top"><div><div class="t" style="font-weight:600;overflow-wrap:anywhere">${esc(o.title)}</div><div class="muted" style="font-size:13px">${g ? esc(g.name) + ' · ' + esc(catLabel(g, o.cat)) : ''} · ${esc(o.delivery)} · в наличии ${o.stock} · продано ${o.sold}</div></div>
@@ -2132,7 +2243,7 @@ document.addEventListener('input', e => {
   if (t.id === 'gsearch') {
     R.q = t.value;
     if (R.route === 'market' || R.route === 'game') suggest(R.q); else { const p = $('#spop'); if (p) p.hidden = true; }
-    if (R.route === 'market') renderHomeDyn(); else if (R.route === 'shop') renderShopGrid();
+    if (R.route === 'market') renderHomeDyn(); else if (R.route === 'shop') return;
   } else if (t.id === 'gq') { R.gq = t.value; R.shown = 12; renderOffers(); }
 });
 document.addEventListener('change', e => {
