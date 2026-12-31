@@ -128,7 +128,7 @@ function setSessionCookie(req, res, token, maxAge) {
 
 const LOGIN_PAGE = `<!doctype html>
 <html lang="ru">
-<head>
+<head><link rel="icon" href="data:,">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Lutrix Game</title>
@@ -160,7 +160,7 @@ button{font:inherit;cursor:pointer}
 </head>
 <body>
 <form class="card" id="f" autocomplete="off">
-  <div class="logo"><img src="/logo.png" alt="Lutrix Game"></div>
+  <div class="logo"><div style="font:800 21px system-ui;letter-spacing:.13em;color:#eef0ff;margin-bottom:18px">LUTRIX <span style="color:#ac92ff">GAME</span></div></div>
   <div class="sub">Закрытая площадка. Введите пароль, чтобы войти.</div>
   <label>Пароль<input id="p" type="password" placeholder="••••••••" autofocus required></label>
   <div class="err" id="err">Неверный пароль. Попробуйте ещё раз.</div>
@@ -216,7 +216,7 @@ body>*:not(#soon){filter:grayscale(.9) brightness(.62) blur(1.5px);pointer-event
 
 const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро открытие">
   <div class="box">
-    <img src="/logo.png" alt="Lutrix Game">
+    <div style="font:800 21px system-ui;letter-spacing:.13em;color:#eef0ff;margin-bottom:18px">LUTRIX <span style="color:#ac92ff">GAME</span></div>
     <h1>Скоро открытие</h1>
     <p>Маркетплейс для игр и приложений. До запуска осталось:</p>
     <div class="t">
@@ -320,7 +320,7 @@ const TEASER_BODY = `<div id="soon" role="dialog" aria-label="Скоро отк�
 function teaserPage() {
   const date = 'Открываемся ' + new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(OPEN_AT) + ' по Москве';
   const body = TEASER_BODY.replace('__DATE__', () => date).replace('__OPEN_AT__', OPEN_AT).replace('__NOW__', Date.now());
-  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
+  return '<!doctype html><html lang="ru"><head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lutrix Game</title>'+TEASER_HEAD+'</head><body>'+body.replace('__RELEASE__',String(process.env.PUBLIC_RELEASE === 'true'))+'</body></html>';
 }
 
 function lookup(id) {
