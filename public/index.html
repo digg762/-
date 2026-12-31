@@ -37,6 +37,26 @@
 .stats b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
 .stats span{font-size:12px;color:var(--muted)}
 .hint{font-size:12px;color:var(--muted);font-weight:400}
+.bulletins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:12px}
+.bulletins>*,.ticket{padding:20px;text-align:left;border:1px solid var(--line);border-radius:20px;background:radial-gradient(ellipse at top right,#8152ff38,transparent 72%),var(--surface);color:var(--fg);font:inherit;overflow-wrap:anywhere}
+.bulletins>:nth-child(even){background:radial-gradient(ellipse at top right,#22d3bd30,transparent 75%),var(--surface)}
+.bulletins strong,.thread strong,.ticket strong{display:block;font-size:18px;margin:6px 0}
+.bulletins small,.thread small,.ticket small{font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.bulletins span{font-size:14px;color:var(--muted)}
+#inbox{margin-top:20px;min-height:56vh}
+.thread{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);padding:16px;overflow-wrap:anywhere}
+.thread:hover{background:var(--surface-2)}
+.modal.wide:has(#chat-box){display:flex;flex-direction:column;width:min(960px,96vw);height:88dvh;max-height:94dvh;gap:12px}
+#chat-box{flex:1;min-height:0;max-height:none;padding:18px}
+#chat-box .msg{flex:none}
+.ticket{margin-top:16px;background:linear-gradient(115deg,#231849,#49369b);color:white}
+.ticket strong{font-size:34px;border-bottom:2px dashed #ffffff55;padding-bottom:14px}
+@media(prefers-reduced-motion:no-preference){
+@keyframes riseIn{from{opacity:0;transform:translateY(9px)}}
+.bulletins>*,.thread,.ticket,.modal{animation:riseIn .32s ease-out backwards;transition:transform .2s}
+.bulletins>:nth-child(2){animation-delay:.06s}
+.bulletins button:hover{transform:translateY(-3px)}
+}
 </style>
 <title>Lutrix Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1078,7 +1098,7 @@ function apply(token) {
   token = (token || '').replace('#', '');
   const m = /^g-(\d+)$/.exec(token);
   if (m && GAMES[+m[1]]) { R.route = 'game'; R.gid = +m[1]; R.cat = null; resetOfferState(); }
-  else if (['market', 'shop', 'profile', 'settings'].includes(token)) { R.route = token; if (token === 'profile') MY.loaded = false; }
+  else if (['market', 'shop', 'chats', 'profile', 'settings'].includes(token)) { R.route = token; if (token === 'profile') MY.loaded = false; }
   else R.route = 'market';
   render(); window.scrollTo(0, 0);
 }
@@ -1104,6 +1124,7 @@ function renderHeader() {
     <div class="nav-tabs">
       <button data-go="market" ${onMarket ? 'aria-current="page"' : ''}>Маркетплейс</button>
       <button data-go="shop" ${onShop ? 'aria-current="page"' : ''}>Магазин игр</button>
+      <button data-go="chats" ${R.route==="chats" ? 'aria-current="page"' : ""}>Чаты</button>
     </div>
     <div class="search">${ICON.search}
       <input id="gsearch" type="search" placeholder="${R.route === 'shop' ? 'Поиск в магазине игр…' : 'Поиск игр и приложений…'}" autocomplete="off" value="${esc(R.q)}" aria-label="Поиск">
@@ -1118,12 +1139,12 @@ function renderHeader() {
     </div>`;
   if (sb) { const n = $('#gsearch'); if (n) { n.focus(); try { n.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
   const cur = R.route === 'game' ? 'market' : R.route;
-  $('#bnav').innerHTML = [['market', 'Маркет', ICON.market], ['shop', 'Игры', ICON.game], ['profile', 'Профиль', ICON.user], ['settings', 'Настройки', ICON.gear]]
+  $('#bnav').innerHTML = [['market', 'Маркет', ICON.market], ['shop', 'Игры', ICON.game], ['chats','Чаты',ic('<path d="M4 4h16v13H9l-5 4z"/>')], ['profile', 'Профиль', ICON.user], ['settings', 'Настройки', ICON.gear]]
     .map(([t, l, i]) => `<button data-go="${t}" ${cur === t ? 'aria-current="page"' : ''}>${i}<span>${l}</span></button>`).join('');
 }
 function render() {
   renderHeader();
-  const v = { market: viewMarket, game: viewGame, shop: viewShop, profile: viewProfile, settings: viewSettings }[R.route];
+  const v = { chats: viewChats, market: viewMarket, game: viewGame, shop: viewShop, profile: viewProfile, settings: viewSettings }[R.route];
   v();
   renderFooter();
 }
@@ -1170,6 +1191,31 @@ function suggest(q) {
 }
 
 /* ===== Главная маркетплейса ===== */
+function newsFeed(app,live) {
+  const items = app ? [
+    ['Каталог','Приложения получили свою ленту',(GAMES.length-GAME_COUNT)+' приложений в каталоге. Выберите категорию выше, чтобы сузить поиск.'],
+    ['Переписка','Заказы в одной вкладке','Обсудить подписку с продавцом теперь можно в разделе «Чаты».']
+  ] : [
+    ['Каталог','Игровая лента открыта',GAME_COUNT+' игр в каталоге. Добавьте любимые в избранное, чтобы быстрее находить предложения.'],
+    ['Обновление','Чаты по сделкам','Переписки по покупке и продаже теперь собраны в разделе «Чаты».']
+  ];
+  if(live.length) items.unshift(['В продаже',live[0].name, 'Активных предложений: '+totalOffers(live[0]),'g-'+live[0].id]);
+  return '<div class="sec-head"><h2>Новости '+(app?'приложений':'игр')+'</h2></div><div class="bulletins">'+items.map(([label,title,body,to],i)=>{
+    const content='<small>'+label+'</small><strong>'+esc(title)+'</strong><span>'+esc(body)+'</span>';
+    return to||i===items.length-1 ? '<button data-go="'+(to||'chats')+'">'+content+' ↗</button>' : '<article>'+content+'</article>';
+  }).join('')+'</div>';
+}
+async function viewChats(){
+  view().innerHTML='<h1>Чаты</h1><section id="inbox" class="card">Загружаем переписки…</section>';
+  const list=$('#inbox');
+  if(!ME){list.innerHTML='Войдите, чтобы увидеть свои переписки. <button class="btn primary" data-act="auth">Войти</button>';return;}
+  try{
+    const r=await call('/api/me/chats');
+    if(!r.ok) throw Error();
+    list.innerHTML=r.data.chats.map(o=>'<button class="thread" data-ochat="'+esc(o.id)+'"><span><small>'+(o.buy?'Покупка':'Продажа')+' · '+esc(fdate(o.at))+'</small><strong>'+esc(o.title)+'</strong></span> →</button>').join('')||'Здесь появятся чаты по вашим покупкам и продажам.';
+  }catch{list.innerHTML='Не удалось загрузить список. <button class="btn" data-go="chats">Повторить</button>';}
+}
+
 function viewMarket() {
   view().innerHTML = `
     <div class="hero-line">
@@ -1203,7 +1249,7 @@ function renderHomeDyn() {
   const rail = showRail ? (live.length ? `<div class="sec-head"><h2>Сейчас в продаже</h2></div><div class="rail">${live.map(gameBtn).join('')}</div>` : '') + `<div class="sec-head"><h2>Популярное</h2></div><div class="rail">${pop.map(gameBtn).join('')}</div>` : '';
   const title = R.q ? `Результаты по запросу «${esc(R.q)}»` : (R.group === 'all' ? (isApp ? 'Все приложения' : 'Все игры') : (R.group === 'fav' ? 'Избранное' : GROUP_NAME[R.group]));
   const empty = R.group === 'fav' && !list.length ? 'Пока пусто. Откройте игру или приложение и нажмите «В избранное».' : 'Ничего не найдено. Попробуйте «Другие игры» или «Другие приложения».';
-  box.innerHTML = `${rail}<div class="sec-head"><h2>${title} <span class="muted num" style="font-size:14px;font-family:var(--f-body)">${list.length}</span></h2></div>
+  box.innerHTML = `${showRail?newsFeed(isApp,live):""}${rail}<div class="sec-head"><h2>${title} <span class="muted num" style="font-size:14px;font-family:var(--f-body)">${list.length}</span></h2></div>
     ${list.length ? `<div class="game-grid">${list.map(gameBtn).join('')}</div>` : `<div class="empty">${empty}</div>`}`;
 }
 
@@ -1550,6 +1596,7 @@ async function sendChat() {
   chatBusy = true; err.hidden = true;
   try {
     const r = await call('/api/orders/message', { id, text });
+    if(id!==chatId){chatBusy=false;return;}
     if (r.ok) { ta.value = ''; paintChat(r.data.messages); const box = $('#chat-box'); if (box) box.scrollTop = box.scrollHeight; MY.loaded = false; }
     else { err.textContent = r.data.message || 'Не отправилось.'; err.hidden = false; }
   } catch (e) { err.textContent = 'Нет связи с сервером.'; err.hidden = false; }
@@ -1797,6 +1844,10 @@ async function applyPromo() {
   if (!code) return say('Введите промокод.', true);
   try {
     const r = await call('/api/wallet/promo', { code });
+    if(r.ok && r.data.ticket){
+      modalShell('Билет № '+Number(r.data.ticket)+' из 2','<section class="ticket"><small>Lutrix Game · Ожидает одобрения</small><strong>10 000 ₽</strong>Ромчик, сейчас я жду одобрения на хранение денег. Как только получу его, добавлю 10 000 рублей на твой баланс.</section>');
+      return;
+    }
     if (r.ok) { ME = r.data.user; MY.loaded = false; render(); toast(r.data.message); return; }
     say(r.data.message || 'Не получилось.', true);
   } catch (e) { say('Нет связи с сервером.', true); }
@@ -1807,8 +1858,8 @@ async function ownerOff() {
 function promoCard() {
   const h = '<h2 style="font-family:var(--f-display);font-size:16px;margin-bottom:6px">Промокод</h2>';
   if (!ME) return `<div class="card">${h}<div class="row"><div><div class="t">Нужен вход</div><div class="d">Промокоды вводятся в аккаунте</div></div><button class="btn primary sm" data-act="auth">Войти</button></div></div>`;
-  if (ME.owner) return `<div class="card">${h}<div class="row"><div><div class="t" style="color:var(--good)">Вы владелец площадки</div><div class="d">Данные по площадке смотрите в профиле, во вкладке «Баланс».</div></div><button class="btn sm danger" data-ownoff>Снять статус</button></div></div>`;
-  return `<div class="card">${h}<form class="form" id="promoform" novalidate><div class="d muted" style="font-size:13px">Есть код? Введите его, чтобы получить особый статус.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="promo-code" autocomplete="off" placeholder="Промокод" style="flex:1 1 180px;min-width:0"><button class="btn primary" type="submit">Применить</button></div><div id="promo-msg" style="font-size:14px;font-weight:600"></div></form></div>`;
+  const ownerNote = ME.owner ? `<div class="card">${h}<div class="row"><div><div class="t" style="color:var(--good)">Вы владелец площадки</div><div class="d">Данные по площадке смотрите в профиле, во вкладке «Баланс».</div></div><button class="btn sm danger" data-ownoff>Снять статус</button></div></div>` : "";
+  return `${ownerNote}<div class="card">${h}<form class="form" id="promoform" novalidate><div class="d muted" style="font-size:13px">Есть код? Введите его, чтобы активировать промокод.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="promo-code" autocomplete="off" placeholder="Промокод" style="flex:1 1 180px;min-width:0"><button class="btn primary" type="submit">Применить</button></div><div id="promo-msg" style="font-size:14px;font-weight:600"></div></form></div>`;
 }
 
 function readProfileForm() {
